@@ -45,6 +45,7 @@
 #include "theme.h"
 #include "tray/trayaccountappsmodel.h"
 #include "tray/trayactivationpolicy.h"
+#include "tray/traytooltip.h"
 #include "wheelhandler.h"
 #include "wizard/accountwizardcontroller.h"
 
@@ -418,7 +419,7 @@ void ownCloudGui::slotComputeOverallSyncStatus()
         for (const AccountStatePtr &a : problemAccounts) {
             accountNames.append(a->account()->displayName());
         }
-        _tray->setToolTip(tr("Disconnected from %1").arg(accountNames.join(QLatin1String(", "))));
+        setTrayStatusToolTip(*_tray, tr("Disconnected from %1").arg(accountNames.join(QLatin1String(", "))));
 #else
         QStringList messages;
         messages.append(tr("Disconnected from accounts:"));
@@ -431,18 +432,18 @@ void ownCloudGui::slotComputeOverallSyncStatus()
             }
             messages.append(message);
         }
-        _tray->setToolTip(messages.join(QLatin1String("\n\n")));
+        setTrayStatusToolTip(*_tray, messages.join(QLatin1String("\n\n")));
 #endif
         return;
     }
 
     if (allSignedOut) {
         _tray->setIcon(Theme::instance()->folderOfflineIcon(true));
-        _tray->setToolTip(tr("Please sign in"));
+        setTrayStatusToolTip(*_tray, tr("Please sign in"));
         return;
     } else if (allPaused) {
         _tray->setIcon(Theme::instance()->syncStateIcon(SyncResult::Paused, true));
-        _tray->setToolTip(tr("Account synchronization is disabled"));
+        setTrayStatusToolTip(*_tray, tr("Account synchronization is disabled"));
         return;
     }
 
@@ -527,9 +528,9 @@ void ownCloudGui::slotComputeOverallSyncStatus()
 #endif
         trayMessage = allStatusStrings.join(QLatin1String("\n"));
 #endif
-        _tray->setToolTip(trayMessage);
+        setTrayStatusToolTip(*_tray, trayMessage);
     } else {
-        _tray->setToolTip(tr("There are no sync folders configured."));
+        setTrayStatusToolTip(*_tray, tr("There are no sync folders configured."));
     }
 }
 
