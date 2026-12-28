@@ -151,12 +151,20 @@ bool Theme::isBranded() const
 
 QString Theme::appNameGUI() const
 {
+#if defined(Q_OS_MACOS) && NEXTCLOUD_DEV && !defined(BUILD_SHELL_INTEGRATION)
+    return QStringLiteral("Syncer");
+#else
     return APPLICATION_NAME;
+#endif
 }
 
 QString Theme::appName() const
 {
+#if defined(Q_OS_MACOS) && NEXTCLOUD_DEV && !defined(BUILD_SHELL_INTEGRATION)
+    return appNameGUI();
+#else
     return APPLICATION_SHORTNAME;
+#endif
 }
 
 QUrl Theme::stateOnlineImageSource() const
@@ -478,7 +486,7 @@ Theme::Theme()
 QString Theme::developerStringInfo() const
 {
     const auto devString = QString(tr("%1 Desktop Client Version %2", "%1 is application name. %2 is the human version string."))
-    .arg(APPLICATION_NAME, QString::fromLatin1(MIRALL_HUMAN_VERSION_STRING));
+                               .arg(appNameGUI(), QString::fromLatin1(MIRALL_HUMAN_VERSION_STRING));
     return devString;
 }
 

@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Prepare a fresh classic mac-crafter product for local signing."""
+import plistlib
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+stage = Path(sys.argv[1]).resolve()
+app = stage / 'product/Syncer.app'
+(stage / 'product/NextcloudDev.app').rename(app)
+contents = app / 'Contents'
+plist = contents / 'Info.plist'
+info = plistlib.loads(plist.read_bytes())
+(contents / 'MacOS' / info['CFBundleExecutable']).rename(contents / 'MacOS/Syncer')
+for key in ('CFBundleName', 'CFBundleDisplayName', 'CFBundleExecutable'):
+    info[key] = 'Syncer'
+info['CFBundleLongVersionString'] = 'Syncer ' + info['CFBundleShortVersionString']
+info['CFBundleIdentifier'] = 'local.syncer.desktop'
+plist.write_bytes(plistlib.dumps(info))
+
+# Qt can leave absolute Craft paths ahead of the bundled frameworks. Loading
+# Qt from both places registers the same QML modules twice and aborts startup.
+for binary in contents.rglob('*'):
+    if binary.is_symlink() or not binary.is_file():
+        continue
+    with binary.open('rb') as stream:
+        if stream.read(4) not in (b'\xcf\xfa\xed\xfe', b'\xca\xfe\xba\xbe'):
+            continue
+    commands = subprocess.check_output(['otool', '-l', binary], text=True)
+    changes = []
+    for path in re.findall(r'cmd LC_RPATH\s+cmdsize \d+\s+path (.*?) \(offset', commands):
+        if path.startswith(str(stage / 'build') + '/'):
+            changes.extend(['-delete_rpath', path])
+    for dep in re.findall(r'cmd LC_LOAD_DYLIB\s+cmdsize \d+\s+name (.*?) \(offset', commands):
+        if dep.startswith(str(stage / 'build') + '/'):
+            name = dep.split('/macos-clang-arm64/lib/')[-1]
+            if not (contents / 'Frameworks' / name).is_file():
+                raise RuntimeError(f'Missing dependency: {dep}')
+            changes.extend(['-change', dep, '@executable_path/../Frameworks/' + name])
+    if changes:
+        subprocess.run(['install_name_tool', *changes, binary], check=True)

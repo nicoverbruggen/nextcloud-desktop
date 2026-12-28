@@ -5,6 +5,8 @@ set -euo pipefail
 app="${1:?Pass the path to the locally signed classic-sync app}"
 info="$app/Contents/Info.plist"
 exe=$(plutil -extract CFBundleExecutable raw "$info")
+test "$exe" = Syncer
+test "$(plutil -extract CFBundleDisplayName raw "$info")" = Syncer
 test -x "$app/Contents/MacOS/$exe"
 codesign --verify --deep --strict "$app"
 test -z "$(find "$app" \( -name '*.appex' -o -name '*Broker.app' -o -name Sparkle.framework \) -print -quit)"

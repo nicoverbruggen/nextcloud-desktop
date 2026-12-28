@@ -5,8 +5,8 @@
 # without File Provider. Pass the parent of the build and product directories.
 set -euo pipefail
 cd "${1:?Expected staging directory with build/ and product/}"
-app="$PWD/product/NextcloudDev.app"
-test -x "$app/Contents/MacOS/NextcloudDev"
+app="$PWD/product/Syncer.app"
+test -x "$app/Contents/MacOS/Syncer"
 test ! -L "$app"
 test -z "$(find "$app" \( -name '*.appex' -o -name '*Broker.app' -o -name Sparkle.framework \) -print -quit)"
 plist="$app/Contents/Info.plist"
