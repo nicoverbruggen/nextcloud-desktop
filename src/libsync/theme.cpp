@@ -298,10 +298,19 @@ QIcon Theme::themeIcon(const QString &name, bool sysTray) const
         flavor = QLatin1String("colored");
     }
 
+#ifdef Q_OS_MACOS
+    const auto menuBar = sysTray && name.startsWith(QLatin1String("state-"));
+    if (menuBar) {
+        flavor = QStringLiteral("menubar");
+    }
+#else
+    constexpr auto menuBar = false;
+#endif
+
     QString key = name + "," + flavor;
     QIcon &cached = _iconCache[key];
     if (cached.isNull()) {
-        if (QIcon::hasThemeIcon(name)) {
+        if (!menuBar && QIcon::hasThemeIcon(name)) {
             // use from theme
             return cached = QIcon::fromTheme(name);
         }
@@ -321,7 +330,7 @@ QIcon Theme::themeIcon(const QString &name, bool sysTray) const
             return QPixmap(pixmapName);
         };
 
-        const auto useSvg = shouldPreferSvg();
+        const auto useSvg = menuBar || shouldPreferSvg();
         const auto sizes = useSvg ? QVector<int>{ 16, 32, 64, 128, 256 }
                                   : QVector<int>{ 16, 22, 32, 48, 64, 128, 256, 512, 1024 };
         for (int size : sizes) {
@@ -343,7 +352,7 @@ QIcon Theme::themeIcon(const QString &name, bool sysTray) const
 #ifdef Q_OS_MACOS
     // This defines the icon as a template and enables automatic macOS color handling
     // See https://bugreports.qt.io/browse/QTBUG-42109
-    cached.setIsMask(_mono && sysTray);
+    cached.setIsMask(menuBar || (_mono && sysTray));
 #endif
 
     return cached;

@@ -31,6 +31,33 @@ private Q_SLOTS:
         QStandardPaths::setTestModeEnabled(true);
     }
 
+#ifdef Q_OS_MACOS
+    void testMenuBarStatusIcons()
+    {
+        const auto *theme = OCC::Theme::instance();
+        const auto icons = QList<QIcon>{
+            theme->syncStateIcon(OCC::SyncResult::Success, true),
+            theme->syncStateIcon(OCC::SyncResult::SyncRunning, true),
+            theme->syncStateIcon(OCC::SyncResult::Paused, true),
+            theme->syncStateIcon(OCC::SyncResult::Problem, true),
+            theme->syncStateIcon(OCC::SyncResult::Error, true),
+            theme->folderOfflineIcon(true),
+        };
+        for (const auto side : {16, 32}) {
+            auto images = QList<QImage>{};
+            for (const auto &icon : icons) {
+                QVERIFY(icon.isMask());
+                const auto image = icon.pixmap(QSize(side, side), 1.0).toImage();
+                QVERIFY(!image.isNull());
+                QVERIFY(image.hasAlphaChannel());
+                QVERIFY(!images.contains(image));
+                images.append(image);
+            }
+        }
+        QVERIFY(!theme->syncStateIcon(OCC::SyncResult::Success, false).isMask());
+    }
+#endif
+
     void testDrawSvgWithCustomFillColor()
     {
         const QString blackSvgDirPath{QString{OCC::Theme::themePrefix} + QStringLiteral("black")};
