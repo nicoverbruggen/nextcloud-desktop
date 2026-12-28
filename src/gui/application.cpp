@@ -126,7 +126,7 @@ static const char optionsC[] =
 #endif
     }
 
-#if defined(Q_OS_MACOS)
+#if defined(Q_OS_MACOS) && defined(BUILD_SHELL_INTEGRATION)
     /**
      * @brief Normalise a sync folder path for FinderSync registration.
      *
@@ -563,7 +563,7 @@ Application::Application(int &argc, char **argv)
     }
 #endif
 
-#if defined(Q_OS_MACOS)
+#if defined(Q_OS_MACOS) && defined(BUILD_SHELL_INTEGRATION)
     // Initialize FinderSync XPC
     _finderSyncService = std::make_unique<Mac::FinderSyncService>(this);
     _finderSyncService->setSocketApi(FolderMan::instance()->socketApi());
@@ -938,7 +938,9 @@ void Application::slotownCloudWizardDone(int res)
         _checkConnectionTimer.start();
         slotCheckConnection();
 
+#if !defined(Q_OS_MACOS) || defined(BUILD_SHELL_INTEGRATION)
         Utility::setLaunchOnStartup(_theme->appName(), _theme->appNameGUI(), true);
+#endif
 
         Systray::instance()->showTrayPopup();
     }

@@ -199,7 +199,13 @@ else()
 endif()
 
 # this option builds the shell integration
-option(BUILD_SHELL_INTEGRATION "BUILD_SHELL_INTEGRATION" ON)
+if(APPLE AND NEXTCLOUD_DEV AND NOT BUILD_FILE_PROVIDER_MODULE)
+    # Personal classic-sync build. No Finder extension, broker or updater.
+    set(BUILD_SHELL_INTEGRATION OFF)
+    set(BUILD_UPDATER OFF)
+else()
+    option(BUILD_SHELL_INTEGRATION "BUILD_SHELL_INTEGRATION" ON)
+endif()
 
 # this option builds/installs the generic shell integration icons
 option(BUILD_SHELL_INTEGRATION_ICONS "BUILD_SHELL_INTEGRATION_ICONS" ON)
