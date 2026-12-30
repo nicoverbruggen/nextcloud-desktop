@@ -1,4 +1,5 @@
 /*
+ * Modified by the Syncer project on 2026-12-30.
  * SPDX-FileCopyrightText: 2018 Nextcloud GmbH and Nextcloud contributors
  * SPDX-FileCopyrightText: 2014 ownCloud GmbH
  * SPDX-License-Identifier: GPL-2.0-or-later
@@ -13,11 +14,12 @@
 #include <QHash>
 #include <QTimer>
 
+#include "config.h"
 #include "folder.h"
-#include "userinfo.h"
-#include "progressdispatcher.h"
-#include "owncloudgui.h"
 #include "folderstatusmodel.h"
+#include "owncloudgui.h"
+#include "progressdispatcher.h"
+#include "userinfo.h"
 
 #ifdef BUILD_FILE_PROVIDER_MODULE
 #include "macOS/fileprovidersettingscontroller.h"
@@ -28,6 +30,7 @@ class QNetworkReply;
 class QListWidgetItem;
 class QLabel;
 class QPushButton;
+class QProgressBar;
 class QIcon;
 class QFrame;
 
@@ -183,6 +186,11 @@ private:
     QHash<QString, QMetaObject::Connection> _folderConnections;
     QHash<QAction *, QPushButton *> _encryptionMessageButtons;
 
+#ifdef SYNCER
+    QWidget *_storageRow = nullptr;
+    QLabel *_storageUsage = nullptr;
+    QProgressBar *_storageBar = nullptr;
+#endif
     QString _spaceUsageText;
 };
 

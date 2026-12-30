@@ -1,16 +1,18 @@
 /*
+ * Modified by the Syncer project on 2026-12-30.
  * SPDX-FileCopyrightText: 2017 Nextcloud GmbH and Nextcloud contributors
  * SPDX-FileCopyrightText: 2015 ownCloud GmbH
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
 #include "folderstatusdelegate.h"
+#include "accountstate.h"
+#include "config.h"
+#include "folderman.h"
 #include "folderstatusmodel.h"
 #include "folderstatusview.h"
-#include "folderman.h"
-#include "accountstate.h"
-#include <theme.h>
 #include <account.h>
+#include <theme.h>
 
 #include <QFileIconProvider>
 #include <QPainter>
@@ -23,7 +25,9 @@ inline static QFont makeAliasFont(const QFont &normalFont)
 {
     QFont aliasFont = normalFont;
     aliasFont.setBold(true);
+#ifndef SYNCER
     aliasFont.setPointSize(normalFont.pointSize() + 2);
+#endif
     return aliasFont;
 }
 
@@ -43,7 +47,11 @@ FolderStatusDelegate::FolderStatusDelegate()
 
 QString FolderStatusDelegate::addFolderText()
 {
+#ifdef SYNCER
+    return tr("Add Folder…");
+#else
     return tr("Add Folder Sync Connection");
+#endif
 }
 
 // allocate each item size in listview.
@@ -58,7 +66,11 @@ QSize FolderStatusDelegate::sizeHint(const QStyleOptionViewItem &option,
 
     auto classif = dynamic_cast<const FolderStatusModel *>(index.model())->classify(index);
     if (classif == FolderStatusModel::AddButton) {
+#ifdef SYNCER
+        const int margins = 24;
+#else
         const int margins = aliasFm.height(); // same as 2*aliasMargin of paint
+#endif
         QFontMetrics fm(qApp->font("QPushButton"));
         QStyleOptionButton opt;
         static_cast<QStyleOption &>(opt) = option;
@@ -118,8 +130,13 @@ int FolderStatusDelegate::rootFolderHeightWithoutErrors(const QFontMetrics &fm, 
     h += aliasFm.height(); // alias
     h += margin; // between alias and local path
     h += fm.height(); // local path
+#ifdef SYNCER
+    // Reserve room for the progress bar above the status text during sync.
+    h += 7 + margin;
+#else
     h += margin; // between local and remote path
     h += fm.height(); // remote path
+#endif
     h += margin; // bottom margin
     return h;
 }
@@ -179,7 +196,13 @@ void FolderStatusDelegate::paint(QPainter *painter, const QStyleOptionViewItem &
     painter->save();
 
     auto statusIcon = qvariant_cast<QIcon>(index.data(FolderStatusIconRole));
+#ifdef SYNCER
+    // Show the remote path so equally named folders in different parents stay distinct.
+    const auto remote = index.data(FolderSecondPathRole).toString();
+    const auto aliasText = remote.isEmpty() || remote == QLatin1String("/") ? tr("Files") : remote;
+#else
     auto aliasText = qvariant_cast<QString>(index.data(HeaderRole));
+#endif
     auto pathText = qvariant_cast<QString>(index.data(FolderPathRole));
     auto conflictTexts = qvariant_cast<QStringList>(index.data(FolderConflictMsg));
     auto errorTexts = qvariant_cast<QStringList>(index.data(FolderErrorMsg));
@@ -189,7 +212,9 @@ void FolderStatusDelegate::paint(QPainter *painter, const QStyleOptionViewItem &
     auto overallString = qvariant_cast<QString>(index.data(SyncProgressOverallString));
     auto itemString = qvariant_cast<QString>(index.data(SyncProgressItemString));
     auto syncEnabled = qvariant_cast<bool>(index.data(FolderAccountConnected));
+#ifndef SYNCER
     auto syncText = qvariant_cast<QString>(index.data(FolderSyncText));
+#endif
 
     auto iconRect = option.rect;
     auto aliasRect = option.rect;
@@ -223,6 +248,11 @@ void FolderStatusDelegate::paint(QPainter *painter, const QStyleOptionViewItem &
     remotePathRect.setLeft(nextToIcon);
 
     auto optionsButtonVisualRect = optionsButtonRect(option.rect, option.direction);
+#ifdef SYNCER
+    aliasRect.setRight(optionsButtonRect(option.rect, Qt::LeftToRight).left() - aliasMargin);
+    localPathRect = remotePathRect;
+    localPathRect.setRight(aliasRect.right());
+#endif
 
     statusIcon.paint(
         painter,
@@ -250,15 +280,30 @@ void FolderStatusDelegate::paint(QPainter *painter, const QStyleOptionViewItem &
 
     const auto showProgess = !overallString.isEmpty() || !itemString.isEmpty();
     if (!showProgess) {
+#ifdef SYNCER
+        painter->save();
+        auto pathFont = subFont;
+        pathFont.setPointSizeF(11);
+        painter->setFont(pathFont);
+        painter->setOpacity(0.75);
+        const auto elidedPathText = painter->fontMetrics().elidedText(pathText, Qt::ElideMiddle, localPathRect.width());
+        painter->drawText(QStyle::visualRect(option.direction, option.rect, localPathRect), textAlign, elidedPathText);
+        painter->restore();
+#else
         painter->setFont(subFont);
         const auto elidedRemotePathText = subFm.elidedText(syncText, Qt::ElideRight, remotePathRect.width());
         painter->drawText(QStyle::visualRect(option.direction, option.rect, remotePathRect), textAlign, elidedRemotePathText);
 
         const auto elidedPathText = subFm.elidedText(pathText, Qt::ElideMiddle, localPathRect.width());
         painter->drawText(QStyle::visualRect(option.direction, option.rect, localPathRect), textAlign, elidedPathText);
+#endif
     }
 
+#ifdef SYNCER
+    auto textBoxTop = option.rect.top() + rootFolderHeightWithoutErrors(subFm, aliasFm);
+#else
     auto textBoxTop = localPathRect.bottom() + margin;
+#endif
 
     // paint an error overlay if there is an error string or conflict string
     auto drawTextBox = [&](const QStringList &texts, QColor color) {
@@ -373,7 +418,11 @@ void FolderStatusDelegate::paint(QPainter *painter, const QStyleOptionViewItem &
 
         // itemString is e.g. Syncing fileName1, filename2
         // syncText is Synchronizing files in local folders or Synchronizing virtual files in local folder
+#ifdef SYNCER
+        const auto generalSyncStatus = !itemString.isEmpty() ? itemString : overallString;
+#else
         const auto generalSyncStatus = !itemString.isEmpty() ? itemString : syncText;
+#endif
         QRect generalSyncStatusRect;
         generalSyncStatusRect.setTop(progressBarRect.bottom() + margin);
         generalSyncStatusRect.setHeight(fileNameTextHeight);
@@ -389,6 +438,22 @@ void FolderStatusDelegate::paint(QPainter *painter, const QStyleOptionViewItem &
     painter->restore();
 
     {
+#ifdef SYNCER
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing);
+        const auto ink = palette.color(colourGroup, option.state & QStyle::State_Selected ? QPalette::HighlightedText : QPalette::Text);
+        auto fill = ink;
+        fill.setAlpha(25);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(fill);
+        const auto center = QRectF(optionsButtonVisualRect).center();
+        painter->drawEllipse(center, 11, 11);
+        painter->setBrush(ink);
+        for (const int offset : {-4, 0, 4}) {
+            painter->drawEllipse(center + QPointF(offset, 0), 1.25, 1.25);
+        }
+        painter->restore();
+#else
         QStyleOptionToolButton btnOpt;
         btnOpt.state = option.state;
         btnOpt.state &= ~(QStyle::State_Selected | QStyle::State_HasFocus);
@@ -400,6 +465,7 @@ void FolderStatusDelegate::paint(QPainter *painter, const QStyleOptionViewItem &
         const auto buttonSize = QApplication::style()->pixelMetric(QStyle::PM_ButtonIconSize);
         btnOpt.iconSize = QSize(buttonSize, buttonSize);
         QApplication::style()->drawComplexControl(QStyle::CC_ToolButton, &btnOpt, painter);
+#endif
     }
 }
 

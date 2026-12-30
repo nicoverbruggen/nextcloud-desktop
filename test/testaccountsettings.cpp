@@ -1,4 +1,5 @@
 /*
+ * Modified by the Syncer project on 2026-12-30.
  * SPDX-FileCopyrightText: 2025 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: CC0-1.0
  *
@@ -16,10 +17,17 @@
 #include <QtTest>
 
 #include <QFrame>
+#include <QLabel>
+#include <QProgressBar>
 #include <QPushButton>
+#include <QScopeGuard>
+#include <QTemporaryDir>
+#include <QToolButton>
+#include <QTreeView>
 #include <QVBoxLayout>
 
 #include "account.h"
+#include "config.h"
 #include "foldermantestutils.h"
 #include "logger.h"
 #include "syncenginetestutils.h"
@@ -102,6 +110,73 @@ private Q_SLOTS:
         AccountSettings a(accountState);
     }
 
+#ifdef SYNCER
+    void test_storageAndConnection()
+    {
+        auto account = accountWithFakeNetworkAccessManager();
+        QExplicitlySharedDataPointer<FakeAccountState> state(new FakeAccountState(account));
+        QTemporaryDir root;
+        QVERIFY(root.isValid());
+        auto folders = FolderMan::instance();
+        FolderDefinition def;
+        def.paused = true;
+        def.alias = QStringLiteral("Work");
+        def.localPath = root.filePath(def.alias) + QLatin1Char('/');
+        def.targetPath = QStringLiteral("/Work/Documents");
+        QVERIFY(QDir().mkpath(def.localPath));
+        auto first = folders->addFolder(state.data(), def);
+        QVERIFY(first);
+        const auto removeFirst = qScopeGuard([&] {
+            folders->removeFolder(first);
+        });
+        def.alias = QStringLiteral("Home");
+        def.localPath = root.filePath(def.alias) + QLatin1Char('/');
+        def.targetPath = QStringLiteral("/Home/Documents");
+        QVERIFY(QDir().mkpath(def.localPath));
+        auto second = folders->addFolder(state.data(), def);
+        QVERIFY(second);
+        const auto removeSecond = qScopeGuard([&] {
+            folders->removeFolder(second);
+        });
+
+        AccountSettings settings(state.data());
+        settings.resize(680, 480);
+        auto *usage = settings.findChild<QLabel *>(QStringLiteral("storageUsage"));
+        auto *bar = settings.findChild<QProgressBar *>();
+        auto *lock = settings.findChild<QToolButton *>(QStringLiteral("sslButton"));
+        auto *status = settings.findChild<QLabel *>(QStringLiteral("connectLabel"));
+        auto *tree = settings.findChild<QTreeView *>(QStringLiteral("_folderList"));
+        QVERIFY(usage && bar && lock && status && tree);
+        settings.slotUpdateQuota(1000LL << 30, 430LL << 30);
+        QVERIFY(!settings.grab().isNull());
+        QVERIFY(bar->isVisibleTo(&settings));
+        QCOMPARE(bar->value(), 430);
+        QVERIFY(!status->text().contains(usage->text()));
+        QVERIFY(lock->isVisibleTo(&settings));
+        QVERIFY(lock->menu());
+        QCOMPARE(tree->model()->rowCount(), 3); // Two folders and Add Folder
+        QVERIFY(tree->mapTo(&settings, tree->rect().bottomLeft()).y() < usage->mapTo(&settings, QPoint()).y());
+        settings.slotUpdateQuota(100, 120);
+        QCOMPARE(bar->value(), bar->maximum());
+        settings.slotUpdateQuota(-3, 430LL << 30);
+        QVERIFY(!bar->isVisibleTo(&settings));
+        QVERIFY(usage->isVisibleTo(&settings));
+        QVERIFY(!usage->text().isEmpty());
+        settings.slotUpdateQuota(-2, 1024);
+        QVERIFY(!bar->isVisibleTo(&settings));
+        QVERIFY(usage->isVisibleTo(&settings));
+        settings.slotUpdateQuota(0, 0);
+        QVERIFY(!usage->isVisibleTo(&settings));
+        settings.slotUpdateQuota(-1, 0);
+        QVERIFY(!usage->isVisibleTo(&settings));
+        settings.slotUpdateQuota(100, 0);
+        QCOMPARE(bar->value(), 0);
+        state->setStateForTesting(AccountState::SignedOut);
+        QVERIFY(!usage->isVisibleTo(&settings));
+        QVERIFY(!lock->isVisibleTo(&settings));
+    }
+#endif
+
     void test_accountSectionsFollowExpectedOrder()
     {
         auto account = Account::create();
@@ -159,6 +234,11 @@ private Q_SLOTS:
         QVERIFY(searchButton->isHidden());
 
         accountState.setStateForTesting(AccountState::Connected);
+#ifdef SYNCER
+        // Reconnecting may enable the individual shortcuts, but their panel stays hidden.
+        QVERIFY(!activitiesButton->isVisibleTo(&settings));
+        QVERIFY(!searchButton->isVisibleTo(&settings));
+#endif
         QVERIFY(!activitiesButton->isHidden());
         QVERIFY(!userStatusButton->isHidden());
         QVERIFY(!assistantButton->isHidden());

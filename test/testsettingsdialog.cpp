@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+#include "config.h"
 #include "settingsdialog.h"
 
 #include "account.h"
@@ -15,6 +16,7 @@
 #include "folderman.h"
 #include "systray.h"
 
+#include "folderstatusdelegate.h"
 #include <QAbstractButton>
 #include <QAction>
 #include <QApplication>
@@ -28,6 +30,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 #include <QToolBar>
+#include <QTreeView>
 
 class TestSettingsDialog : public QObject
 {
@@ -97,7 +100,11 @@ private Q_SLOTS:
         QVERIFY(panel);
         QVERIFY(navigation);
         QCOMPARE(dialog.palette().color(QPalette::Window), window);
+#ifdef SYNCER
+        QCOMPARE(panel->palette().color(QPalette::Window), window);
+#else
         QCOMPARE(panel->palette().color(QPalette::Window), expected);
+#endif
         QCOMPARE(navigation->palette().color(QPalette::Window), expected);
     }
 
@@ -110,7 +117,7 @@ private Q_SLOTS:
 
         for (const auto dark : {false, true, false}) {
             const auto background = QColor(dark ? "#202020" : "#ffffff");
-#ifdef Q_OS_WIN
+#if defined(Q_OS_WIN) || defined(SYNCER)
             const auto expected = background;
 #else
             const auto expected = QColor(dark ? "#2d2d2d" : "#f7f7f7");
@@ -138,7 +145,7 @@ private Q_SLOTS:
         }
     }
 
-    void addAccountActionFollowsAccountsAndOpensWizard()
+    void accountNavigationAndFolderControls()
     {
         // User construction needs the tray singleton before the first account is added.
         const auto systray = OCC::Systray::instance();
@@ -148,20 +155,65 @@ private Q_SLOTS:
         auto account = OCC::Account::create();
         account->setUrl(QUrl(QStringLiteral("https://cloud.example.com")));
         account->setDavUser(QStringLiteral("alice"));
+#ifdef SYNCER
+        auto *credentials = new OCC::DummyCredentials;
+        credentials->_user = account->davUser();
+        account->setCredentials(credentials);
+#endif
         const auto accountState = accountManager->addAccount(account);
         const auto removeAccount = qScopeGuard([accountManager, accountState] {
             accountManager->removeAccountState(accountState);
         });
 
+#ifdef SYNCER
+        QTemporaryDir root;
+        QVERIFY(root.isValid());
+        OCC::FolderDefinition definition;
+        definition.alias = QStringLiteral("Documents");
+        definition.localPath = root.path() + QLatin1Char('/');
+        definition.targetPath = QStringLiteral("/");
+        definition.paused = true;
+        const auto folders = OCC::FolderMan::instance();
+        const auto folder = folders->addFolder(accountState, definition);
+        QVERIFY(folder);
+        const auto cleanup = qScopeGuard([folders, folder] {
+            folders->removeFolder(folder);
+        });
+#endif
         OCC::SettingsDialog dialog(nullptr);
         const auto addAccountAction = dialog.findChild<QAction *>(QStringLiteral("settingsdialog_add_account"));
         const auto toolbar = dialog.findChild<QToolBar *>();
         QVERIFY(addAccountAction);
         QVERIFY(toolbar);
+#ifdef SYNCER
+        QCOMPARE(toolbar->actions().last(), addAccountAction);
+        QCOMPARE(addAccountAction->text(), OCC::SettingsDialog::tr("Add Account"));
+        const auto title = dialog.findChild<QLabel *>(QStringLiteral("syncFoldersPanelTitle"));
+        QVERIFY(title);
+        QCOMPARE(title->text(), OCC::AccountSettings::tr("Synced Folders"));
+        // Lay out the tree and toolbar without showing a window.
+        QVERIFY(!dialog.grab().isNull());
+        if (addAccountAction->isVisible()) {
+            const auto button = toolbar->widgetForAction(addAccountAction);
+            QVERIFY(button);
+            QVERIFY(toolbar->height() - button->geometry().bottom() < 12);
+        }
+        const auto tree = dialog.findChild<QTreeView *>(QStringLiteral("_folderList"));
+        QVERIFY(tree);
+        auto *model = tree->model();
+        const auto add = model->index(model->rowCount() - 1, 0);
+        QVERIFY(add.data(OCC::FolderStatusDelegate::AddButton).toBool());
+        const auto button = tree->visualRect(add);
+        QCOMPARE(tree->indexAt(button.center()), add);
+        QVERIFY(!tree->indexAt(button.bottomLeft() + QPoint(0, 3)).isValid());
+        const auto row = tree->visualRect(model->index(0, 0));
+        QVERIFY(row.contains(OCC::FolderStatusDelegate::optionsButtonRect(row, Qt::LeftToRight)));
+#else
         QCOMPARE(toolbar->actions().indexOf(addAccountAction), 1);
+        QCOMPARE(addAccountAction->text(), OCC::Systray::tr("Add account"));
+#endif
         QVERIFY(!addAccountAction->isCheckable());
         QVERIFY(!addAccountAction->icon().isNull());
-        QCOMPARE(addAccountAction->text(), OCC::Systray::tr("Add account"));
 
         QCOMPARE(addAccountAction->isVisible(), systray->enableAddAccount());
         if (addAccountAction->isVisible()) {
@@ -174,6 +226,9 @@ private Q_SLOTS:
         const auto shortcutsPanel = dialog.findChild<QFrame *>(QStringLiteral("accountShortcutsPanel"));
         const auto statusPanel = dialog.findChild<QFrame *>(QStringLiteral("accountStatusPanel"));
         QVERIFY(shortcutsPanel);
+#ifdef SYNCER
+        QVERIFY(shortcutsPanel->isHidden());
+#endif
         QVERIFY(statusPanel);
         shortcutsPanel->ensurePolished();
         statusPanel->ensurePolished();

@@ -1,13 +1,14 @@
 /*
+ * Modified by the Syncer project on 2026-12-30.
  * SPDX-FileCopyrightText: 2017 Nextcloud GmbH and Nextcloud contributors
  * SPDX-FileCopyrightText: 2014 ownCloud GmbH
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-
 #include "accountsettings.h"
 #include "common/syncjournaldb.h"
 #include "common/syncjournalfilerecord.h"
+#include "config.h"
 #include "qmessagebox.h"
 #include "ui_accountsettings.h"
 
@@ -52,6 +53,7 @@
 #include <QKeySequence>
 #include <QListWidgetItem>
 #include <QMessageBox>
+#include <QProgressBar>
 #include <QPushButton>
 #include <QSizePolicy>
 #include <QStyle>
@@ -59,6 +61,7 @@
 #include <QTreeView>
 #include <QVBoxLayout>
 #include <QVariant>
+#include <algorithm>
 
 using namespace Qt::StringLiterals;
 
@@ -197,7 +200,15 @@ AccountSettings::AccountSettings(AccountState *accountState, QWidget *parent)
 
     auto *connectionSettingsButton = new QPushButton(tr("Connection settings"), _ui->accountStatus);
     connectionSettingsButton->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+#ifdef SYNCER
+    connectionSettingsButton->setText(tr("Connection Settings…"));
+    _ui->accountActionsDescription->hide();
+    _ui->accountActionsLayout->insertWidget(0, connectionSettingsButton);
+    _ui->accountActionsLayout->insertStretch(1);
+    _ui->accountActionsPanelLayout->setContentsMargins(8, 0, 8, 8);
+#else
     _ui->gridLayout_2->addWidget(connectionSettingsButton, 0, 2, Qt::AlignRight | Qt::AlignVCenter);
+#endif
     connect(connectionSettingsButton, &QPushButton::clicked, this, &AccountSettings::showConnectionSettingsDialog);
 
     _ui->verticalLayout_2->removeWidget(_ui->accountStatusPanel);
@@ -219,6 +230,63 @@ AccountSettings::AccountSettings(AccountState *accountState, QWidget *parent)
     const auto delegate = new FolderStatusDelegate;
     delegate->setParent(this);
 
+#ifdef SYNCER
+    _ui->syncFoldersPanelTitle->setText(tr("Synced Folders"));
+    auto titleFont = _ui->syncFoldersPanelTitle->font();
+    titleFont.setPointSizeF(16);
+    _ui->syncFoldersPanelTitle->setFont(titleFont);
+    _ui->syncFoldersPanelLayout->setContentsMargins(8, 8, 8, 0);
+    _ui->syncFoldersPanelLayout->setSpacing(8);
+    _ui->verticalLayout_2->setSpacing(4);
+
+    // Keep storage and connection details below the entire folder tree.
+    auto *details = _ui->accountStatusLayout;
+    details->setContentsMargins(8, 0, 8, 0);
+    details->setSpacing(12);
+    auto *divider = new QFrame(_ui->accountStatusPanel);
+    divider->setFrameShape(QFrame::HLine);
+    divider->setFixedHeight(1);
+    divider->setStyleSheet(QStringLiteral("border: none; background: rgba(128,128,128,55);"));
+    details->insertWidget(0, divider);
+
+    _storageRow = new QWidget(_ui->accountStatusPanel);
+    auto *storage = new QGridLayout(_storageRow);
+    storage->setContentsMargins(0, 0, 0, 0);
+    storage->setVerticalSpacing(8);
+    auto *storageTitle = new QLabel(tr("Cloud Storage"), _storageRow);
+    storageTitle->setFont(titleFont);
+    storage->addWidget(storageTitle, 0, 0);
+    _storageUsage = new QLabel(_storageRow);
+    _storageUsage->setObjectName(QStringLiteral("storageUsage"));
+    storage->addWidget(_storageUsage, 0, 1, Qt::AlignTrailing);
+    _storageBar = new QProgressBar(_storageRow);
+    _storageBar->setAccessibleName(storageTitle->text());
+    _storageBar->setRange(0, 1000);
+    _storageBar->setTextVisible(false);
+    _storageBar->setFixedHeight(6);
+    _storageBar->setStyleSheet(
+        QStringLiteral("QProgressBar { border: none; border-radius: 3px; background: rgba(128,128,128,45); }"
+                       "QProgressBar::chunk { background: palette(highlight); border-radius: 3px; }"));
+    storage->addWidget(_storageBar, 1, 0, 1, 2);
+    details->insertWidget(1, _storageRow);
+
+    auto *accountTitle = new QLabel(tr("Account"), _ui->accountStatusPanel);
+    accountTitle->setFont(titleFont);
+    details->insertWidget(2, accountTitle);
+    auto *status = _ui->gridLayout_2;
+    status->setContentsMargins(0, 0, 0, 0);
+    status->setHorizontalSpacing(6);
+    status->removeWidget(_ui->connectLabel);
+    status->addWidget(_ui->connectLabel, 0, 1);
+    status->setColumnStretch(1, 1);
+    _ui->sslButton->setAccessibleName(tr("Connection Security"));
+    _ui->sslButton->setIconSize(QSize(14, 14));
+    _ui->sslButton->setFixedSize(20, 20);
+    _ui->sslButton->setStyleSheet(
+        QStringLiteral("QToolButton { border: none; background: transparent; border-radius: 4px; }"
+                       "QToolButton:hover { background: rgba(128,128,128,35); }"
+                       "QToolButton::menu-indicator { image: none; }"));
+#endif
     _ui->syncFoldersPanelContents->setAutoFillBackground(false);
     _ui->syncFoldersPanelContents->setAttribute(Qt::WA_StyledBackground, false);
     _ui->syncFoldersPanelContents->setContentsMargins(0, 0, 0, 0);
@@ -1488,14 +1556,36 @@ void AccountSettings::slotUpdateQuota(qint64 total, qint64 used)
         }
     }
 
+#ifdef SYNCER
+    if (used < 0) {
+        _spaceUsageText.clear();
+    }
+    _storageUsage->setText(_spaceUsageText);
+    _storageBar->setVisible(total > 0);
+    if (total > 0) {
+        const auto fraction = std::clamp(double(used) / double(total), 0.0, 1.0);
+        _storageBar->setValue(qRound(fraction * _storageBar->maximum()));
+    }
+#endif
     slotAccountStateChanged();
 }
 
 void AccountSettings::slotAccountStateChanged()
 {
     const auto state = _accountState ? _accountState->state() : AccountState::Disconnected;
+#ifdef SYNCER
+    _storageRow->setVisible(state == AccountState::Connected && !_spaceUsageText.isEmpty());
+    if (state == AccountState::Disconnected) {
+        _ui->sslButton->hide();
+    }
+#endif
     if (state != AccountState::Disconnected) {
         _ui->sslButton->updateAccountState(_accountState);
+#ifdef SYNCER
+        if (state == AccountState::Connected && _accountState->account()->url().scheme() == QLatin1String("https")) {
+            _ui->sslButton->setIcon(QIcon::fromTheme(QStringLiteral("lock"), _ui->sslButton->icon()));
+        }
+#endif
         const auto account = _accountState->account();
         auto safeUrl = account->url();
         safeUrl.setPassword({}); // Remove the password from the URL to avoid showing it in the UI
@@ -1523,11 +1613,15 @@ void AccountSettings::slotAccountStateChanged()
             if (account->serverVersionUnsupported()) {
                 errors << tr("The server version %1 is unsupported! Proceed at your own risk.").arg(account->serverVersion());
             }
+#ifdef SYNCER
+            const auto statusMessage = tr("Connected to %1").arg(server);
+#else
             auto statusMessage = tr("Connected to %1.").arg(serverWithUser);
             if (!_spaceUsageText.isEmpty()) {
                 //: %1 is the server and user description. %2 is the storage usage description.
                 statusMessage = tr("Connected to %1 (%2).").arg(serverWithUser, _spaceUsageText);
             }
+#endif
             showConnectionLabel(statusMessage, errors);
             break;
         }
@@ -1911,7 +2005,11 @@ void AccountSettings::updateAccountShortcutVisibility()
     _ui->userStatusShortcutButton->setVisible(connected && capabilities.userStatus());
     _ui->assistantShortcutButton->setVisible(connected && capabilities.ncAssistantEnabled());
     _ui->searchShortcutButton->setVisible(connected);
+#ifdef SYNCER
+    _ui->accountShortcutsPanel->hide();
+#else
     _ui->accountShortcutsPanel->setVisible(connected);
+#endif
 }
 
 void AccountSettings::updateAccountShortcutIcons()

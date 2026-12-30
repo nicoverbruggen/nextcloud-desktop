@@ -1,10 +1,12 @@
 /*
+ * Modified by the Syncer project on 2026-12-30.
  * SPDX-FileCopyrightText: 2018 Nextcloud GmbH and Nextcloud contributors
  * SPDX-FileCopyrightText: 2013 ownCloud GmbH
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
 #include "settingsdialog.h"
+#include "config.h"
 
 #include "advancedsettings.h"
 #include "folderman.h"
@@ -120,6 +122,10 @@ QString shortDisplayNameForSettings(OCC::Account *account, int width)
         host.append(QLatin1Char(':'));
         host.append(QString::number(port));
     }
+#ifdef SYNCER
+    // Elide each line with its actual font and the current sidebar width.
+    width = 0;
+#endif
     if (width > 0) {
         QFont f;
         QFontMetrics fm(f);
@@ -174,13 +180,20 @@ SettingsDialog::SettingsDialog(ownCloudGui *gui, QWidget *parent)
     connect(_addAccountAction, &QAction::triggered, this, [] {
         Q_EMIT Systray::instance()->openAccountWizard();
     });
+#ifndef SYNCER
     _toolBar->addAction(_addAccountAction);
     _firstNonAccountAction = _addAccountAction;
+#endif
     updateAddAccountActionVisibility();
 
     auto *accountSpacer = new QWidget(this);
+#ifdef SYNCER
+    accountSpacer->setFixedHeight(10);
+    _firstNonAccountAction = _toolBar->addWidget(accountSpacer);
+#else
     accountSpacer->setFixedHeight(16);
     _toolBar->addWidget(accountSpacer);
+#endif
 
     //: Name of the General settings page.
     addSettingsPage(QLatin1String(":/client/theme/settings.svg"), tr("General"), new GeneralSettings(this));
@@ -188,6 +201,14 @@ SettingsDialog::SettingsDialog(ownCloudGui *gui, QWidget *parent)
     addSettingsPage(QLatin1String(":/client/theme/advanced.svg"), AdvancedSettings::tr("Advanced"), new AdvancedSettings(this));
     //: Name of the Info settings page.
     addSettingsPage(QLatin1String(":/client/theme/info.svg"), tr("Info"), new InfoSettings(this), true);
+
+#ifdef SYNCER
+    auto *stretch = new QWidget(_toolBar);
+    stretch->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
+    _toolBar->addWidget(stretch);
+    _addAccountAction->setText(tr("Add Account"));
+    _toolBar->addAction(_addAccountAction);
+#endif
 
     QTimer::singleShot(1, this, &SettingsDialog::showFirstPage);
 
@@ -382,8 +403,6 @@ void SettingsDialog::accountAdded(AccountState *s)
     //: Name of the account settings entry shown when only one account is allowed.
     const auto actionText = brandingSingleAccount ? tr("Account") : s->account()->displayName();
     const auto accountAction = createColorAwareAction(QLatin1String(":/client/theme/account.svg"), actionText);
-    updateAccountAvatar(s->account().data());
-    
     if (!brandingSingleAccount) {
         accountAction->setToolTip(s->account()->displayName());
         accountAction->setIconText(shortDisplayNameForSettings(s->account().data(), static_cast<int>(height * buttonSizeRatio)));
@@ -403,6 +422,7 @@ void SettingsDialog::accountAdded(AccountState *s)
     _actionGroup->addAction(accountAction);
     _actionGroupWidgets.insert(accountAction, accountSettings);
     _actionForAccount.insert(s->account().data(), accountAction);
+    updateAccountAvatar(s->account().data());
     accountAction->trigger();
 
     connect(accountSettings, &AccountSettings::folderChanged, _gui, &ownCloudGui::slotComputeOverallSyncStatus);
@@ -549,7 +569,15 @@ void SettingsDialog::customizeStyle()
     }
 
     const QScopedValueRollback<bool> updatingStyle(_updatingStyle, true);
+#ifdef SYNCER
+    _toolBar->setStyleSheet(
+        QStringLiteral("QToolBar { background: transparent; border: none; spacing: 2px; }"
+                       "QToolButton { background: transparent; border: none; padding: 6px 10px; font-size: 13px; border-radius: 7px; }"
+                       "QToolButton:hover { background: rgba(128,128,128,28); }"
+                       "QToolButton:checked { background: palette(highlight); color: palette(highlighted-text); }"));
+#else
     _toolBar->setStyleSheet(TOOLBAR_CSS);
+#endif
 
 #ifdef Q_OS_WIN
     const auto windowColor = QStringLiteral("palette(window)");
@@ -568,6 +596,11 @@ void SettingsDialog::customizeStyle()
         .arg(separatorColor.blue())
         .arg(separatorColor.alpha());
 
+#ifdef SYNCER
+    const auto &contentColor = windowColor;
+#else
+    const auto &contentColor = panelColor;
+#endif
     setStyleSheet(QStringLiteral("#Settings { background: %3; border-radius: 0; }"
 
                                  /* Navigation */
@@ -580,7 +613,7 @@ void SettingsDialog::customizeStyle()
                                  /* Panels */
                                  "#generalGroupBox, #fileProviderGroupBox, #notificationsGroupBox, #advancedGroupBox, #syncBehaviorGroupBox,"
                                  "#advancedActionsGroupBox, #aboutAndUpdatesGroupBox, #updatesGroupBox {"
-                                 " background: %2;"
+                                 " background: %4;"
                                  " border: none;"
                                  " border-radius: 12px;"
                                  " margin: 0px;"
@@ -588,7 +621,7 @@ void SettingsDialog::customizeStyle()
                                  " }"
                                  "#accountShortcutsPanel, #accountStatusPanel, #encryptionPanel, #syncFoldersPanel,"
                                  "#fileProviderMaintenancePanel, #accountActionsPanel {"
-                                 " background: %2;"
+                                 " background: %4;"
                                  " border: none;"
                                  " border-radius: 12px;"
                                  " margin: 0px;"
@@ -615,7 +648,7 @@ void SettingsDialog::customizeStyle()
                                  " min-height: 1px;"
                                  " max-height: 1px;"
                                  " }")
-                      .arg(separatorCss, panelColor, windowColor));
+                      .arg(separatorCss, panelColor, windowColor, contentColor));
 
     auto colorAwareActions = _actionGroup->actions();
     if (_addAccountAction) {
@@ -623,6 +656,24 @@ void SettingsDialog::customizeStyle()
     }
     for (const auto a : colorAwareActions) {
         QIcon icon = Theme::createColorAwareIcon(a->property("iconPath").toString(), palette());
+#ifdef SYNCER
+        const auto path = a->property("iconPath").toString();
+        if (path.endsWith("settings.svg"_L1)) {
+            icon = QIcon::fromTheme("gearshape"_L1, icon);
+        } else if (path.endsWith("advanced.svg"_L1)) {
+            icon = QIcon::fromTheme("slider.horizontal.3"_L1, icon);
+        } else if (path.endsWith("info.svg"_L1)) {
+            icon = QIcon::fromTheme("info.circle"_L1, icon);
+        } else if (a == _addAccountAction) {
+            icon = QIcon::fromTheme("plus"_L1, icon);
+        } else if (const auto account = _actionForAccount.key(a)) {
+            if (!account->avatar().isNull()) {
+                updateAccountAvatar(account);
+                continue;
+            }
+            icon = QIcon::fromTheme("person.crop.circle"_L1, icon);
+        }
+#endif
         a->setIcon(icon);
         auto *btn = qobject_cast<QToolButton *>(_toolBar->widgetForAction(a));
         if (btn) {
@@ -654,6 +705,12 @@ public:
         {
         public:
             using QToolButton::QToolButton;
+#ifdef SYNCER
+            QSize sizeHint() const override
+            {
+                return QSize(212, text().contains(QLatin1Char('\n')) ? 52 : 34);
+            }
+#endif
 
         protected:
             void paintEvent(QPaintEvent *event) override
@@ -664,6 +721,31 @@ public:
                 initStyleOption(&option);
 
                 QPainter painter(this);
+#ifdef SYNCER
+                const auto lines = text().split(QLatin1Char('\n'));
+                if (lines.size() == 2) {
+                    option.text.clear();
+                    option.icon = {};
+                    style()->drawComplexControl(QStyle::CC_ToolButton, &option, &painter, this);
+                    icon().paint(&painter, QStyle::visualRect(layoutDirection(), rect(), QRect(9, (height() - 26) / 2, 26, 26)));
+                    const auto widthAvailable = width() - 54;
+                    const auto drawLine = [&](const QString &line, int top, int height, Qt::TextElideMode mode) {
+                        const auto area = QStyle::visualRect(layoutDirection(), rect(), QRect(44, top, widthAvailable, height));
+                        painter.drawText(area, Qt::AlignLeading | Qt::AlignVCenter, painter.fontMetrics().elidedText(line, mode, widthAvailable));
+                    };
+                    painter.setPen(palette().color(isChecked() ? QPalette::HighlightedText : QPalette::WindowText));
+                    auto label = font();
+                    label.setBold(true);
+                    painter.setFont(label);
+                    drawLine(lines.first(), 7, 20, Qt::ElideRight);
+                    label.setBold(false);
+                    label.setPixelSize(11);
+                    painter.setFont(label);
+                    painter.setOpacity(isChecked() ? 0.85 : 0.7);
+                    drawLine(lines.last(), 26, 17, Qt::ElideMiddle);
+                    return;
+                }
+#endif
                 style()->drawComplexControl(QStyle::CC_ToolButton, &option, &painter, this);
             }
 
@@ -719,7 +801,11 @@ void SettingsDialog::setupUi()
     setLayout(mainLayout);
 
     _toolBar = new QToolBar;
+#ifdef SYNCER
+    _toolBar->setIconSize(QSize(17, 17));
+#else
     _toolBar->setIconSize(QSize(32, 32));
+#endif
     _toolBar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     _toolBar->setOrientation(Qt::Vertical);
     _toolBar->setMovable(false);
@@ -734,7 +820,12 @@ void SettingsDialog::setupUi()
     navigationLayout->setContentsMargins(0, 0, 0, 0);
     navigationLayout->setSpacing(0);
     navigationLayout->addWidget(_toolBar);
+#ifdef SYNCER
+    _toolBar->setSizePolicy(QSizePolicy::MinimumExpanding, QSizePolicy::Expanding);
+    navigationLayout->setSizeConstraint(QLayout::SetMinAndMaxSize);
+#else
     navigationLayout->addStretch(1);
+#endif
 
     auto *navigationScroll = new QScrollArea(this);
     navigationScroll->setObjectName("settings_navigation_scroll"_L1);
