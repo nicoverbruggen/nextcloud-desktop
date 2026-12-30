@@ -6,16 +6,20 @@
 -->
 # Syncer for macOS
 
-Syncer is an unofficial, modified version of the Nextcloud Desktop Client.
-It is independent of Nextcloud GmbH. See [changes and licensing](SYNCER.md).
+Syncer is an unofficial fork of the [Nextcloud Desktop Client](https://github.com/nextcloud/desktop)
+for classic folder sync on Apple silicon Macs. It is independent of Nextcloud GmbH.
 
-This fork builds a classic sync client for Apple silicon with monochrome menu
-bar icons, no progress tooltip, no Finder or File Provider extension and no
-automatic updater.
+## What’s different
 
-Install full Xcode and Homebrew, open Xcode once to finish setup, then run
-these commands from a native Apple silicon terminal. Use a checkout path
-without spaces.
+- A monochrome menu bar icon shows sync status without a progress tooltip.
+- Pause or resume sync, reveal your folder in Finder, or open Files in your browser
+  directly from the menu bar. Add accounts in Settings.
+- The build omits Finder integration, File Provider and automatic updates.
+
+## Build on your Mac
+
+Install Xcode, Homebrew and Python 3. Open Xcode once to finish setup.
+Use a native Apple silicon terminal and a checkout path without spaces.
 
 ```sh
 git clone --branch syncer https://github.com/nicoverbruggen/syncer.git ~/Code/syncer
@@ -23,132 +27,31 @@ cd ~/Code/syncer
 ./make-syncer.sh
 ```
 
-The script uses Python 3 and Swift from Xcode, installs wget through
-Homebrew if needed, and downloads the Craft build dependencies. Qt renders
-the SVG icons without launching Inkscape. Allow
-several GB of temporary space. It checks the resulting app and removes
-the temporary build tree. No Apple account or signing certificate is needed.
+The script installs `wget` through Homebrew if needed, downloads Craft dependencies
+and renders icons with Qt. Allow several GB of temporary space. The script checks
+the app and removes the temporary build files.
 
-Quit Syncer before moving `build/Syncer.app` into Applications. The script
-never replaces an existing app. To rebuild after moving it, run
-`git pull --ff-only` and `./make-syncer.sh` again. You can also specify a
-different output directory with `./make-syncer.sh ~/Desktop`.
+The result is an ad hoc signed build for local use. It requires no Apple account
+or signing certificate. To choose another output directory, run
+`./make-syncer.sh ~/Desktop`.
 
----
+## Install and update
 
-The documentation below describes the upstream project. Its downloads and support links apply to the official client.
+Quit Syncer and move `build/Syncer.app` into `/Applications`. The script never
+overwrites an existing app in the output directory.
 
-# Nextcloud Desktop Client
+To update, run these commands after moving the previous build out of the way.
 
-[![REUSE status](https://api.reuse.software/badge/github.com/nextcloud/desktop)](https://api.reuse.software/info/github.com/nextcloud/desktop)
-
-The Nextcloud Desktop Client is an app to synchronize files from Nextcloud Server with your computer available for Windows, macOS and Linux.
-
-<p align="center">
-    <img src="doc/images/main_dialog_christine.png" alt="Desktop Client on Windows" width="450">
-</p>
-
-## Downloads 🚀
-For the latest stable and recommended version, please refer to [the official download page](https://nextcloud.com/install/#install-clients).
-
-## Help 🛟
-You can find [the user, administration and developer manuals for the desktop client](https://docs.nextcloud.com/#desktop) on our central documentation site.
-
-## Contributing 🫴
-- Make sure to follow our [guidelines for contributing](https://github.com/nextcloud/desktop/blob/98690b1e9141f2c602c9b4583c1f9ed16b95a309/CONTRIBUTING.md) to this repository.
-- Don't forget to read our [Code of Conduct](https://nextcloud.com/community/code-of-conduct/). This document offers some guidance to ensure Nextcloud participants can cooperate effectively in a positive and inspiring atmosphere and to explain how together we can strengthen and support each other.
-
-## Join the team 👪
-There are many ways to contribute, of which development is only one! Find out [how to get involved](https://nextcloud.com/contribute/), including as a translator, designer, tester, helping others, and much more! 😍
-
-## Help testing 🔬
-Download and install the client:
-
-- [All releases](https://github.com/nextcloud-releases/desktop/releases)<br>
-- [Daily builds](https://download.nextcloud.com/desktop/daily)
-
-## Reporting issues 🐛
-If you find any bugs or have any suggestion for improvement, please
-[open an issue in this repository](https://github.com/nextcloud/desktop/issues).
-
-## Bug fixing and development 🛠️
-
-> [!TIP]
-> For contributors on macOS, see the [macOS development guide](./doc/macOS-development.md).
-
-> [!NOTE]  
-> Find the system requirements and instructions on [how to work with KDE Craft in our desktop client blueprints repository](https://github.com/nextcloud/craft-blueprints-nextcloud/).
-
-### System requirements
-- Windows 10, Windows 11, macOS 13 Ventura (or newer) or Linux
-- [🔽 Inkscape (to generate icons)](https://inkscape.org/release/)
-- Developer tools: cmake, clang/gcc/g++:
-- Qt6 since 3.14, Qt5 for earlier versions
-- OpenSSL
-- [🔽 QtKeychain](https://github.com/frankosterfeld/qtkeychain)
-- SQLite
-- [Xcode](https://developer.apple.com/xcode/) (only on macOS)
-
-Optional recommendations:
-
-- [Qt Creator IDE](https://www.qt.io/product/development-tools)
-- [delta: A viewer for git and diff output](https://github.com/dandavison/delta)
-
-### Build
-
-Step by step instructions on how to build the client to contribute.
-
-1. Clone the Github repository: `git clone https://github.com/nextcloud/desktop.git`
-2. Create build directory: `mkdir <build directory>`
-3. Navigate into build directory: `cd <build directory>`
-4. Compile: `cmake -S <cloned desktop repo> -B build -DCMAKE_PREFIX_PATH=<dependencies> -DCMAKE_BUILD_TYPE=Debug -DCMAKE_INSTALL_PREFIX=. -DNEXTCLOUD_DEV=ON`
-
-> [!TIP]
-> The cmake variable NEXTCLOUD_DEV allows you to run your own build of the client while developing in parallel with an installed version of the client.
-
-Then you might continue with these steps:
-	
-1. 🐛 [Pick a good first issue](https://github.com/nextcloud/desktop/labels/good%20first%20issue)
-2. 👩‍🔧 Create a branch and make your changes. Remember to sign off your commits using `git commit -sm "Your commit message"`
-3. ⬆ Create a [pull request](https://opensource.guide/how-to-contribute/#opening-a-pull-request) and `@mention` the people from the issue to eview
-4. 👍 Fix things that come up during a review
-5. 🎉 Wait for it to get merged!
-
-### Test servers
-
-The easiest way to have a local Nextcloud server to develop, debug and test the client against is [the Nextcloud Docker image](https://github.com/nextcloud/docker).
-The following example shows how to deploy a Nextcloud Docker container on the local host which will be removed again as soon as the command is interrupted.
-Note that this requires Docker to be installed in your developer environment.
-
-```bash
-docker run \
-    --rm \
-    --publish 8080:80 \
-    --env SQLITE_DATABASE=nextcloud.sqlite \
-    --env NEXTCLOUD_ADMIN_USER=admin \
-    --env NEXTCLOUD_ADMIN_PASSWORD=admin \
-    nextcloud
+```sh
+cd ~/Code/syncer
+git pull --ff-only
+./make-syncer.sh
 ```
 
-This simple test server already suffices in the most cases. For more advanced server test deployments we also recommend [Nextcloud development environment on Docker Compose](https://nextcloud.github.io/nextcloud-docker-dev/).
+Quit Syncer again before replacing the installed copy.
 
-## Get in touch 💬
-* [📋 Forum](https://help.nextcloud.com)
-* [🐘 Mastodon](https://mastodon.xyz/@nextcloud)
-* [🔗 LinkedIn](https://www.linkedin.com/company/nextcloud-gmbh/)
-* [🦋 Bluesky](https://bsky.app/profile/nextcloud.bsky.social)
-* [👥 Facebook](https://www.facebook.com/nextclouders)
+## Project notes
 
-You can also [get professional support for Nextcloud and the desktop client](https://nextcloud.com/support)!
-
-## License 📜
-
-    This program is free software; you can redistribute it and/or modify
-    it under the terms of the GNU General Public License as published by
-    the Free Software Foundation; either version 2 of the License, or
-    (at your option) any later version.
-
-    This program is distributed in the hope that it will be useful, but
-    WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
-    or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
-    for more details.
+See [Syncer changes and licensing](SYNCER.md) for attribution and fork history.
+For the official client, documentation and support, visit
+[Nextcloud Desktop on GitHub](https://github.com/nextcloud/desktop#readme).
