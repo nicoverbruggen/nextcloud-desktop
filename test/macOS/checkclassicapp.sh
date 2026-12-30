@@ -9,6 +9,10 @@ exe=$(plutil -extract CFBundleExecutable raw "$info")
 test "$exe" = Syncer
 test "$(plutil -extract CFBundleIdentifier raw "$info")" = local.syncer.desktop
 resources="$app/Contents/Resources"
+version=$(plutil -extract CFBundleShortVersionString raw "$info")
+[[ $version =~ ^[0-9]{4}\.[0-9]{2}$ ]]
+test "$(plutil -extract CFBundleVersion raw "$info")" = "$version"
+test "$(plutil -extract NSHumanReadableCopyright raw "$info")" = "(C) 2014-2025 Nextcloud GmbH"
 test "$(plutil -extract CFBundleIconFile raw "$info")" = Syncer.icns
 test -s "$resources/Syncer.icns"
 test ! -e "$resources/AppIcon.icns"
@@ -43,4 +47,6 @@ done
 if grep -q 'application-groups' <<< "$entitlements"; then
     exit 1
 fi
-"$app/Contents/MacOS/$exe" --version
+output=$("$app/Contents/MacOS/$exe" --version 2>&1)
+echo "$output"
+grep -Fxq "Syncer version $version" <<< "$output"

@@ -26,12 +26,13 @@ Third-party components and artwork retain their own terms.
   headless Qt icon rendering, license packaging and checks. Kept the existing local account identity.
 - 2026-12-30 — Applied upstream folder upload and shared mount rename fixes
   and tests from nextcloud/desktop (be56574, 884a9a4, fe18133, 3f4d64d).
+- 2026-12-30 — Simplified the macOS menu. Add accounts in Settings and open
+  local or web files directly from the main menu. Pause Sync and Resume Sync affect all folders.
+- 2026-12-30 — Updated Settings, folder badges and the blue app icon. Syncer
+  2026.12 adds local Release and Debug installation.
 
 [Syncer repository](https://github.com/nicoverbruggen/syncer/tree/syncer)
  · [Upstream source](https://github.com/nextcloud/desktop/tree/v35.0.7)
-
-- 2026-12-30 — Simplified the macOS menu. Add accounts in Settings and open
-  local or web files directly from the main menu. Pause Sync and Resume Sync affect all folders.
 
 ## Distribution
 

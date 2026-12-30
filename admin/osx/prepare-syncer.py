@@ -18,6 +18,11 @@ info = plistlib.loads(plist.read_bytes())
 (contents / 'MacOS' / info['CFBundleExecutable']).rename(contents / 'MacOS/Syncer')
 for key in ('CFBundleName', 'CFBundleDisplayName', 'CFBundleExecutable'):
     info[key] = 'Syncer'
+config = stage / 'build/macos-clang-arm64/build/nextcloud-client/work/build/config.h'
+version = re.search(r'^#define SYNCER_VERSION "([0-9]{4}\.[0-9]{2})"$', config.read_text(), re.M)
+if not version:
+    raise RuntimeError("Missing Syncer release version in config.h")
+info['CFBundleShortVersionString'] = info['CFBundleVersion'] = version[1]
 info['CFBundleLongVersionString'] = 'Syncer ' + info['CFBundleShortVersionString']
 info['CFBundleIdentifier'] = 'local.syncer.desktop'
 info['NSLocalNetworkUsageDescription'] = 'Syncer needs local network access to connect to your server.'

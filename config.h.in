@@ -15,6 +15,7 @@
 #cmakedefine SYNCER 1
 #ifdef SYNCER
 #define APPLICATION_NAME "Syncer"
+#define SYNCER_VERSION "@SYNCER_VERSION@"
 #else
 #cmakedefine APPLICATION_NAME "@APPLICATION_NAME@"
 #endif

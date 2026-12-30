@@ -203,6 +203,7 @@ endif()
 if(APPLE AND NEXTCLOUD_DEV AND NOT BUILD_FILE_PROVIDER_MODULE)
     # Personal classic-sync build. No Finder extension, broker or updater.
     set(SYNCER ON)
+    set(SYNCER_VERSION "2026.12")
     set(MACOS_USE_ICON_COMPOSER OFF)
     set(APPLICATION_WIZARD_USE_CUSTOM_LOGO OFF)
     set(APPLICATION_WIZARD_HEADER_BACKGROUND_COLOR "#15374a")

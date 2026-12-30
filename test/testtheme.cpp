@@ -46,6 +46,9 @@ private Q_SLOTS:
     {
         const auto theme = OCC::Theme::instance();
         QCOMPARE(theme->appNameGUI(), u"Syncer"_s);
+        QCOMPARE(theme->version(), QStringLiteral(SYNCER_VERSION));
+        QVERIFY(theme->about().contains(theme->version()));
+        QVERIFY(theme->about().contains(u"(C) 2014-2025 Nextcloud GmbH"_s));
         QCOMPARE(theme->appName(), u"Syncer"_s);
         QVERIFY(theme->about().contains(u"unofficial"_s, Qt::CaseInsensitive));
         QVERIFY(theme->aboutDetails().contains(u"nicoverbruggen/syncer"_s));

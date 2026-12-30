@@ -265,7 +265,11 @@ QUrl Theme::warning() const
 
 QString Theme::version() const
 {
+#ifdef SYNCER
+    return QStringLiteral(SYNCER_VERSION);
+#else
     return MIRALL_VERSION_STRING;
+#endif
 }
 
 QString Theme::versionSuffix() const
@@ -482,9 +486,13 @@ Theme::Theme()
 
 QString Theme::developerStringInfo() const
 {
+#ifdef SYNCER
+    return appNameGUI() + QStringLiteral(" " SYNCER_VERSION "<br>(C) 2014-2025 Nextcloud GmbH");
+#else
     const auto devString = QString(tr("%1 Desktop Client Version %2", "%1 is application name. %2 is the human version string."))
                                .arg(appNameGUI(), QString::fromLatin1(MIRALL_HUMAN_VERSION_STRING));
     return devString;
+#endif
 }
 
 // If this option returns true, the client only supports one folder to sync.

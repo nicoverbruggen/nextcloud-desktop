@@ -51,7 +51,9 @@ function(generate_sized_png_from_svg icon_path size)
     set(output_icon_full_name_wle ${ARG_OUTPUT_ICON_FULL_NAME_WLE})
   endif ()
 
-  if (EXISTS "${icon_name_dir}/${output_icon_full_name_wle}.png")
+  # Refresh cached Syncer artwork when its source SVG changes.
+  if (EXISTS "${icon_name_dir}/${output_icon_full_name_wle}.png" AND
+      NOT (SYNCER AND "${icon_path}" IS_NEWER_THAN "${icon_name_dir}/${output_icon_full_name_wle}.png"))
     return()
   endif()
 
