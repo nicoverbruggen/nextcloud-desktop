@@ -16,39 +16,48 @@ for classic folder sync on Apple silicon Macs. It is independent of Nextcloud Gm
   directly from the menu bar. Add accounts in Settings.
 - The build omits Finder integration, File Provider and automatic updates.
 
-## Build on your Mac
+## Build and install on your Mac
 
-Install Xcode, Homebrew and Python 3. Open Xcode once to finish setup.
-Use a native Apple silicon terminal and a checkout path without spaces.
+Install full Xcode, Homebrew and Python 3. Open Xcode once to finish setup.
+Use a native Apple silicon terminal, a checkout path without spaces and a
+user account that can write to `/Applications`.
 
 ```sh
 git clone --branch syncer https://github.com/nicoverbruggen/syncer.git ~/Code/syncer
 cd ~/Code/syncer
-./make-syncer.sh
+./build.sh
 ```
 
-The script installs `wget` through Homebrew if needed, downloads Craft dependencies
-and renders icons with Qt. Allow several GB of temporary space. The script checks
-the app and removes the temporary build files.
+The default build is an optimized Release. The script installs `wget` through
+Homebrew if needed, downloads Craft dependencies and renders icons with Qt.
+Allow several GB of temporary space. Signing is ad hoc for local use. No Apple
+account, signing certificate or notarization is required.
 
-The result is an ad hoc signed build for local use. It requires no Apple account
-or signing certificate. To choose another output directory, run
-`./make-syncer.sh ~/Desktop`.
+After verifying the new app, the installer asks the running Syncer to quit,
+replaces `/Applications/Syncer.app` and launches it. If Syncer won't quit, the
+installation stops. Once the new app starts, the previous copy goes to Trash.
 
-## Install and update
-
-Quit Syncer and move `build/Syncer.app` into `/Applications`. The script never
-overwrites an existing app in the output directory.
-
-To update, run these commands after moving the previous build out of the way.
+## Update
 
 ```sh
 cd ~/Code/syncer
 git pull --ff-only
-./make-syncer.sh
+./build.sh
 ```
 
-Quit Syncer again before replacing the installed copy.
+## Build options
+
+| Command | Result |
+| --- | --- |
+| `./build.sh` or `./build.sh --release` | Build and install Release |
+| `./build.sh --debug` | Build and install Debug |
+| `./make-syncer.sh` or `./make-syncer.sh --debug` | Build Debug without installing |
+| `./make-syncer.sh --release` | Build Release without installing |
+
+Release and Debug share the same app name, local accounts and settings. Installing
+one replaces the other. To keep the installed copy running, use `make-syncer.sh`.
+It writes `build/Syncer.app` by default and refuses to overwrite an existing
+bundle. You can also choose an output directory, e.g. `./make-syncer.sh --release ~/Desktop`.
 
 ## Project notes
 

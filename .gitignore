@@ -15,6 +15,7 @@ admin/win/nsi/l10n/pofiles/*.po
 *.swo
 *~$
 build*
+!/build.sh
 cscope.*
 tags
 t1.cfg

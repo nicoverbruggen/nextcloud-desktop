@@ -305,7 +305,8 @@ struct Build: AsyncParsableCommand {
         // Placing the dSYMs in the build directory keeps /Applications clean and
         // lets the entire build tree be discarded in one step.
 
-        if dev {
+        // Release builds may not produce a separate debug symbol bundle.
+        if dev && buildType != "Release" {
             let dSYM = clientBuildURL
                 .appendingPathComponent("image-\(buildType)-master-dbg")
                 .appendingPathComponent("\(appName).app.dSYM")
