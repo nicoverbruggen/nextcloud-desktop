@@ -1,3 +1,4 @@
+// Modified by the Syncer project on 2026-12-28, 2026-12-30.
 #ifndef CONFIG_H
 #define CONFIG_H
 
@@ -11,7 +12,12 @@
 #cmakedefine THEME_CLASS @THEME_CLASS@
 #cmakedefine THEME_INCLUDE @THEME_INCLUDE@
 
+#cmakedefine SYNCER 1
+#ifdef SYNCER
+#define APPLICATION_NAME "Syncer"
+#else
 #cmakedefine APPLICATION_NAME "@APPLICATION_NAME@"
+#endif
 #cmakedefine APPLICATION_VENDOR "@APPLICATION_VENDOR@"
 #cmakedefine APPLICATION_DOMAIN "@APPLICATION_DOMAIN@"
 #cmakedefine APPLICATION_REV_DOMAIN "@APPLICATION_REV_DOMAIN@"

@@ -1,8 +1,43 @@
+<!-- Modified by the Syncer project on 2026-12-29, 2026-12-30. -->
 <!--
   - SPDX-FileCopyrightText: 2017 Nextcloud GmbH and Nextcloud contributors
   - SPDX-FileCopyrightText: 2011 Nextcloud GmbH and Nextcloud contributors
   - SPDX-License-Identifier: GPL-2.0-or-later
 -->
+# Syncer for macOS
+
+Syncer is an unofficial, modified version of the Nextcloud Desktop Client.
+It is independent of Nextcloud GmbH. See [changes and licensing](SYNCER.md).
+
+This fork builds a classic sync client for Apple silicon with monochrome menu
+bar icons, no progress tooltip, no Finder or File Provider extension and no
+automatic updater.
+
+Install full Xcode and Homebrew, open Xcode once to finish setup, then run
+these commands from a native Apple silicon terminal. Use a checkout path
+without spaces.
+
+```sh
+git clone --branch syncer https://github.com/nicoverbruggen/syncer.git ~/Code/syncer
+cd ~/Code/syncer
+./make-syncer.sh
+```
+
+The script uses Python 3 and Swift from Xcode, installs wget through
+Homebrew if needed, and downloads the Craft build dependencies. Qt renders
+the SVG icons without launching Inkscape. Allow
+several GB of temporary space. It checks the resulting app and removes
+the temporary build tree. No Apple account or signing certificate is needed.
+
+Quit Syncer before moving `build/Syncer.app` into Applications. The script
+never replaces an existing app. To rebuild after moving it, run
+`git pull --ff-only` and `./make-syncer.sh` again. You can also specify a
+different output directory with `./make-syncer.sh ~/Desktop`.
+
+---
+
+The documentation below describes the upstream project. Its downloads and support links apply to the official client.
+
 # Nextcloud Desktop Client
 
 [![REUSE status](https://api.reuse.software/badge/github.com/nextcloud/desktop)](https://api.reuse.software/info/github.com/nextcloud/desktop)

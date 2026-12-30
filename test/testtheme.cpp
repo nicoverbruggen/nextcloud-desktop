@@ -1,8 +1,10 @@
 /*
+ * Modified by the Syncer project on 2026-12-30.
  * SPDX-FileCopyrightText: 2021 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+#include <QFile>
 #include <QTest>
 
 #include "config.h"
@@ -38,6 +40,21 @@ private Q_SLOTS:
 
         QStandardPaths::setTestModeEnabled(true);
     }
+
+#ifdef SYNCER
+    void testSyncerIdentity()
+    {
+        const auto theme = OCC::Theme::instance();
+        QCOMPARE(theme->appNameGUI(), u"Syncer"_s);
+        QCOMPARE(theme->appName(), u"Syncer"_s);
+        QVERIFY(theme->about().contains(u"unofficial"_s, Qt::CaseInsensitive));
+        QVERIFY(theme->aboutDetails().contains(u"nicoverbruggen/syncer"_s));
+        QVERIFY(!theme->aboutDetails().contains(u"supplied by Nextcloud"_s));
+        QVERIFY(QFile::exists(u":/client/theme/colored/Syncer-icon.svg"_s));
+        QVERIFY(!QFile::exists(u":/client/theme/colored/wizard-nextcloud.png"_s));
+        QVERIFY(!QFile::exists(u":/client/theme/colored/wizard_logo.svg"_s));
+    }
+#endif
 
     void testVendorNotice_data()
     {

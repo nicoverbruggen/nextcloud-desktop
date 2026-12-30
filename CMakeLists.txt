@@ -1,3 +1,4 @@
+# Modified by the Syncer project on 2026-12-28, 2026-12-30.
 # SPDX-FileCopyrightText: 2018 Nextcloud GmbH and Nextcloud contributors
 # SPDX-FileCopyrightText: 2011 ownCloud GmbH
 # SPDX-License-Identifier: GPL-2.0-or-later
@@ -201,6 +202,12 @@ endif()
 # this option builds the shell integration
 if(APPLE AND NEXTCLOUD_DEV AND NOT BUILD_FILE_PROVIDER_MODULE)
     # Personal classic-sync build. No Finder extension, broker or updater.
+    set(SYNCER ON)
+    set(MACOS_USE_ICON_COMPOSER OFF)
+    set(APPLICATION_WIZARD_USE_CUSTOM_LOGO OFF)
+    set(APPLICATION_WIZARD_HEADER_BACKGROUND_COLOR "#15374a")
+    set(WIZARD_HIDE_SELF_HOST_BUTTON ON)
+    set(WIZARD_HIDE_SIGNUP_BUTTON ON)
     set(BUILD_SHELL_INTEGRATION OFF)
     set(BUILD_UPDATER OFF)
 else()
@@ -293,6 +300,11 @@ if (NOT DEFINED APPLICATION_ICON_NAME)
 endif()
 
 include(NextcloudCPack.cmake)
+
+# CPack reloads NEXTCLOUD.cmake and resets the application icon.
+if(SYNCER)
+    set(APPLICATION_ICON_NAME "Syncer")
+endif()
 
 add_definitions(-DUNICODE)
 add_definitions(-D_UNICODE)

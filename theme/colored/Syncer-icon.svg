@@ -1,0 +1,19 @@
+<!-- SPDX-FileCopyrightText: 2026 Syncer contributors
+     SPDX-License-Identifier: GPL-2.0-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="tile" x2="0.35" y2="1">
+      <stop stop-color="#206978"/>
+      <stop offset="1" stop-color="#102238"/>
+    </linearGradient>
+    <linearGradient id="return" x2="1" y2="0">
+      <stop stop-color="#50dbcd"/>
+      <stop offset="1" stop-color="#97f9df"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="190" fill="url(#tile)"/>
+  <g fill="none" stroke-width="76" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M253 505c0-78 62-141 141-141h351m-97-98 98 98-98 98" stroke="#fff"/>
+    <path d="M771 519c0 78-62 141-141 141H279m97 98-98-98 98-98" stroke="url(#return)"/>
+  </g>
+</svg>

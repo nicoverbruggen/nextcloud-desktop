@@ -1,3 +1,4 @@
+# Modified by the Syncer project on 2026-12-30.
 # SPDX-FileCopyrightText: 2017 Nextcloud GmbH and Nextcloud contributors
 # SPDX-FileCopyrightText: 2014 ownCloud GmbH
 # SPDX-License-Identifier: GPL-2.0-or-later
@@ -18,7 +19,7 @@ endif()
 
 # Icon switch: if branding is done, use the neutral state icons
 set(STATE_SUBDIR "")
-if(APPLICATION_NAME STREQUAL "Nextcloud" OR APPLICATION_NAME STREQUAL "NextcloudDev")
+if(NOT SYNCER AND (APPLICATION_NAME STREQUAL "Nextcloud" OR APPLICATION_NAME STREQUAL "NextcloudDev"))
     set(STATE_SUBDIR "nextcloud/")
 endif()
 
@@ -33,6 +34,12 @@ else()
     set(CALL_NOTIFICATION_WAV_FILE_ENTRY "")
 endif()
 configure_file(${CMAKE_SOURCE_DIR}/theme.qrc.in ${CMAKE_SOURCE_DIR}/theme.qrc)
+if(SYNCER)
+    # Omit upstream wizard artwork from the embedded Qt resources.
+    file(READ "${CMAKE_SOURCE_DIR}/theme.qrc" syncer_resources)
+    string(REGEX REPLACE "<file>theme/[^/]+/wizard(-nextcloud|_logo)[^<]*</file>" "" syncer_resources "${syncer_resources}")
+    file(WRITE "${CMAKE_SOURCE_DIR}/theme.qrc" "${syncer_resources}")
+endif()
 set(theme_dir ${CMAKE_SOURCE_DIR}/theme)
 
 set(client_UI_SRCS

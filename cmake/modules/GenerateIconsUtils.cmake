@@ -1,3 +1,4 @@
+# Modified by the Syncer project on 2026-12-30.
 # UPSTREAM our ECMAddAppIcon.cmake then require that version here
 # SPDX-FileCopyrightText: 2022 Nextcloud GmbH and Nextcloud contributors
 # SPDX-License-Identifier: BSD-3-Clause
@@ -5,10 +6,22 @@
 # list(APPEND CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
 include(ECMAddAppIcon)
 
-find_program(SVG_CONVERTER
-  NAMES inkscape inkscape.exe rsvg-convert
-  REQUIRED
-  HINTS "C:\\Program Files\\Inkscape\\bin" "/usr/bin" ENV SVG_CONVERTER_DIR)
+if(SYNCER)
+    # Icons are needed during configure, before normal targets are built.
+    set(SVG_CONVERTER "${CMAKE_CURRENT_BINARY_DIR}/syncer-render-icon")
+    try_compile(icon_renderer_built "${CMAKE_CURRENT_BINARY_DIR}/icon-renderer"
+        SOURCES "${CMAKE_SOURCE_DIR}/admin/osx/render-icon.cpp"
+        LINK_LIBRARIES Qt6::Svg Qt6::Gui Qt6::Core
+        COPY_FILE "${SVG_CONVERTER}" OUTPUT_VARIABLE icon_renderer_log)
+    if(NOT icon_renderer_built)
+        message(FATAL_ERROR "Could not build Syncer's icon renderer: ${icon_renderer_log}")
+    endif()
+else()
+  find_program(SVG_CONVERTER
+    NAMES inkscape inkscape.exe rsvg-convert
+    REQUIRED
+    HINTS "C:\\Program Files\\Inkscape\\bin" "/usr/bin" ENV SVG_CONVERTER_DIR)
+endif()
 # REQUIRED keyword is only supported on CMake 3.18 and above
 if (NOT SVG_CONVERTER)
   message(FATAL_ERROR "Could not find a suitable svg converter. Set SVG_CONVERTER_DIR to the path of either the inkscape or rsvg-convert executable.")

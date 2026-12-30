@@ -1,8 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+# Modified by the Syncer project on 2026-12-30.
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Prepare a fresh classic mac-crafter product for local signing."""
 import plistlib
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -18,6 +20,13 @@ for key in ('CFBundleName', 'CFBundleDisplayName', 'CFBundleExecutable'):
     info[key] = 'Syncer'
 info['CFBundleLongVersionString'] = 'Syncer ' + info['CFBundleShortVersionString']
 info['CFBundleIdentifier'] = 'local.syncer.desktop'
+info['NSLocalNetworkUsageDescription'] = 'Syncer needs local network access to connect to your server.'
+root = Path(__file__).resolve().parents[2]
+notices = contents / 'Resources' / 'Legal'
+notices.mkdir()
+for name in ('COPYING', 'REUSE.toml', 'SYNCER.md'):
+    shutil.copy2(root / name, notices)
+shutil.copytree(root / 'LICENSES', notices / 'LICENSES')
 plist.write_bytes(plistlib.dumps(info))
 
 # Qt can leave absolute Craft paths ahead of the bundled frameworks. Loading

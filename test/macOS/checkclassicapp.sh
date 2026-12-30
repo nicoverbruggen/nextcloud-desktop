@@ -1,11 +1,31 @@
 #!/bin/bash
 # SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+# Modified by the Syncer project on 2026-12-30.
 # SPDX-License-Identifier: GPL-2.0-or-later
 set -euo pipefail
 app="${1:?Pass the path to the locally signed classic-sync app}"
 info="$app/Contents/Info.plist"
 exe=$(plutil -extract CFBundleExecutable raw "$info")
 test "$exe" = Syncer
+test "$(plutil -extract CFBundleIdentifier raw "$info")" = local.syncer.desktop
+resources="$app/Contents/Resources"
+test "$(plutil -extract CFBundleIconFile raw "$info")" = Syncer.icns
+test -s "$resources/Syncer.icns"
+test ! -e "$resources/AppIcon.icns"
+test ! -e "$resources/Assets.car"
+root=$(cd "$(dirname "$0")/../.." && pwd -P)
+for file in COPYING REUSE.toml SYNCER.md LICENSES/LicenseRef-NextcloudTrademarks.txt; do
+    cmp "$root/$file" "$resources/Legal/$file"
+done
+grep -Fq 'unofficial, modified' "$resources/Legal/SYNCER.md"
+signature=$(codesign -dv "$app" 2>&1)
+grep -qx 'Signature=adhoc' <<< "$signature"
+# When Craft is cleaned up the app must still find its own Qt and sync libraries.
+paths=$(otool -l "$app/Contents/MacOS/$exe" | awk '/cmd LC_RPATH/ {getline; getline; print $2}')
+if grep -q '^/' <<< "$paths"; then
+    echo "Unexpected absolute runtime search path in Syncer" >&2
+    exit 1
+fi
 test "$(plutil -extract CFBundleDisplayName raw "$info")" = Syncer
 test -x "$app/Contents/MacOS/$exe"
 codesign --verify --deep --strict "$app"

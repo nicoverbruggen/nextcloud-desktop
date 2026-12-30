@@ -1,4 +1,5 @@
 /*
+ * Modified by the Syncer project on 2026-12-28.
  * SPDX-FileCopyrightText: 2017 Nextcloud GmbH and Nextcloud contributors
  * SPDX-FileCopyrightText: 2014 ownCloud GmbH
  * SPDX-License-Identifier: GPL-2.0-or-later

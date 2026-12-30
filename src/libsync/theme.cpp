@@ -1,4 +1,5 @@
 /*
+ * Modified by the Syncer project on 2026-12-28, 2026-12-30.
  * SPDX-FileCopyrightText: 2016 Nextcloud GmbH and Nextcloud contributors
  * SPDX-FileCopyrightText: 2012 ownCloud GmbH
  * SPDX-License-Identifier: GPL-2.0-or-later
@@ -151,16 +152,12 @@ bool Theme::isBranded() const
 
 QString Theme::appNameGUI() const
 {
-#if defined(Q_OS_MACOS) && NEXTCLOUD_DEV && !defined(BUILD_SHELL_INTEGRATION)
-    return QStringLiteral("Syncer");
-#else
     return APPLICATION_NAME;
-#endif
 }
 
 QString Theme::appName() const
 {
-#if defined(Q_OS_MACOS) && NEXTCLOUD_DEV && !defined(BUILD_SHELL_INTEGRATION)
+#ifdef SYNCER
     return appNameGUI();
 #else
     return APPLICATION_SHORTNAME;
@@ -710,14 +707,25 @@ QString Theme::aboutInfo() const
 
 QString Theme::about() const
 {
-    const auto devString = developerStringInfo();
-
-    return devString;
+#ifdef SYNCER
+    return developerStringInfo() + QStringLiteral("<br>Unofficial, modified Nextcloud Desktop Client");
+#else
+    return developerStringInfo();
+#endif
 }
 
 QString Theme::aboutDetails() const
 {
+#ifdef SYNCER
+    return developerStringInfo()
+        + QStringLiteral(
+               "<p>Syncer is an unofficial, modified version of the Nextcloud Desktop Client. "
+               "It is independent of Nextcloud GmbH and comes without warranty.</p>"
+               "<p><a href=\"https://github.com/nicoverbruggen/syncer/tree/syncer\">Fork source</a>"
+               " · <a href=\"https://github.com/nextcloud/desktop\">Upstream project</a></p>");
+#else
     return developerStringInfo() + vendorNoticeForBranding(QString::fromUtf8(APPLICATION_VENDOR)) + gitSHA1();
+#endif
 }
 
 QString Theme::vendorNoticeForBranding(const QString &vendor)
@@ -855,9 +863,11 @@ QColor Theme::wizardHeaderBackgroundColor() const
 
 QPixmap Theme::wizardApplicationLogo() const
 {
+#ifndef SYNCER
     if (!Theme::isBranded()) {
         return QPixmap(Theme::hidpiFileName(QString(Theme::themePrefix) + "colored/wizard-nextcloud.png"));
     }
+#endif
 #ifdef APPLICATION_WIZARD_USE_CUSTOM_LOGO
     const auto useSvg = shouldPreferSvg();
     const QString logoBasePath = QString(Theme::themePrefix) + QStringLiteral("colored/wizard_logo");
@@ -871,7 +881,7 @@ QPixmap Theme::wizardApplicationLogo() const
         return QPixmap(hidpiFileName(logoBasePath + ".png"));
     }
 #else
-    const auto size = Theme::isHidpi() ?: 200 : 100;
+    const auto size = Theme::isHidpi() ? 200 : 100;
     return applicationIcon().pixmap(size);
 #endif
 }
