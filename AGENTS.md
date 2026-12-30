@@ -4,6 +4,21 @@
 -->
 # Agents.md
 
+## Syncer fork
+
+Read [SYNCER-MAINTENANCE.md](SYNCER-MAINTENANCE.md) before working on this fork.
+Syncer is a quiet, local-only macOS Classic Sync client. Protect user data and
+existing accounts first. Keep fork changes small and preserve upstream notices.
+The fork guide governs product scope, update decisions and the macOS build here.
+The upstream guidance below still applies to shared code and contributions back
+to Nextcloud.
+
+Review upstream monthly and aim for quarterly updates. Escalate applicable data
+loss or security fixes immediately. An update check is read-only unless the user
+also requests changes. Use isolated test data. Sign commits and push only when
+authorized. Use `./make-syncer.sh` for build checks. `./build.sh` replaces the
+installed app and launches it.
+
 You are an experienced engineer specialized on C++ and Qt and familiar with the platform-specific details of Windows, macOS and Linux.
 
 ## Project Overview
