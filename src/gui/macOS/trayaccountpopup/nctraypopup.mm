@@ -1,4 +1,5 @@
 /*
+ * Modified by the Syncer project on 2026-12-30.
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
@@ -13,6 +14,8 @@
 #import "trayaccountpopupmetrics.h"
 #import "trayaccountpopupviewutils.h"
 
+#include "config.h"
+#include "guiutility.h"
 #include "systray.h"
 #include "tray/trayactivationpolicy.h"
 #include "tray/usermodel.h"
@@ -107,9 +110,13 @@ using namespace OCC::Mac::TrayPopupViewUtils;
 - (void)addSyncControlRowPausing:(BOOL)pausesSync
 {
     __unsafe_unretained NCTrayPopup *weakSelf = self;
+#ifdef SYNCER
+    const auto syncControlTitle = pausesSync ? OCC::Systray::tr("Pause Sync") : OCC::Systray::tr("Resume Sync");
+#else
     const auto syncControlTitle = pausesSync
         ? OCC::Systray::tr("Pause sync for all")
         : OCC::Systray::tr("Resume sync for all");
+#endif
     addOwnedArrangedSubview(_stack, [[NCActionRow alloc] initWithTitle:syncControlTitle.toNSString()
                                                                   width:kPopupWidth
                                                                 enabled:YES
@@ -204,6 +211,48 @@ using namespace OCC::Mac::TrayPopupViewUtils;
     return row;
 }
 
+- (void)addActionSeparator
+{
+#ifdef SYNCER
+    [_stack addArrangedSubview:popupSeparator(kPopupWidth, kAccountHoverVerticalMargin)];
+#else
+    NSBox *sep = [[NSBox alloc] init];
+    sep.boxType = NSBoxSeparator;
+    sep.translatesAutoresizingMaskIntoConstraints = NO;
+    [_stack addArrangedSubview:sep];
+    [sep.widthAnchor constraintEqualToConstant:kPopupWidth].active = YES;
+#endif
+}
+
+#ifdef SYNCER
+- (void)addFileActionsForUserIndex:(int)index
+{
+    const auto user = OCC::UserModel::instance()->user(index);
+    if (!user) {
+        return;
+    }
+    const auto account = user->accountState();
+    const auto files = account ? account->findApp(QStringLiteral("files")) : nullptr;
+    const auto url = files ? files->url() : QUrl();
+    const auto canOpen = url.isValid() && !url.host().isEmpty() && (url.scheme() == "https" || url.scheme() == "http");
+    __unsafe_unretained NCTrayPopup *weakSelf = self;
+    const auto closeSubmenu = ^(NSView *) { [weakSelf closeAccountActionsPopup]; };
+    addOwnedArrangedSubview(_stack, [[NCActionRow alloc] initWithTitle:QCoreApplication::translate("TrayFoldersMenuButton", "Reveal in Finder").toNSString()
+                                                                 width:kPopupWidth
+                                                               enabled:user->hasLocalFolder()
+                                                                action:^{
+        [weakSelf openLocalFolderForIndex:index];
+    } hoverAction:closeSubmenu]);
+    addOwnedArrangedSubview(_stack, [[NCActionRow alloc] initWithTitle:OCC::Systray::tr("Open in Browser").toNSString()
+                                                                 width:kPopupWidth
+                                                               enabled:canOpen
+                                                                action:^{
+        [weakSelf closeAllPopups];
+        OCC::Utility::openBrowser(url);
+    } hoverAction:closeSubmenu]);
+}
+#endif
+
 - (void)populate
 {
     [_accountActionsPopup orderOut:nil];
@@ -211,6 +260,7 @@ using namespace OCC::Mac::TrayPopupViewUtils;
 
     clearStack(_stack);
 
+    __unsafe_unretained NCTrayPopup *weakSelf = self;
     OCC::UserModel *model = OCC::UserModel::instance();
     addOwnedArrangedSubview(_stack, [[NCSpacerView alloc] initWithHeight:kTopPadding]);
     for (int i = 0; i < model->rowCount(); ++i) {
@@ -237,15 +287,15 @@ using namespace OCC::Mac::TrayPopupViewUtils;
     }
 
     if (model->rowCount() > 0) {
-        NSBox *sep = [[NSBox alloc] init];
-        sep.boxType = NSBoxSeparator;
-        sep.translatesAutoresizingMaskIntoConstraints = NO;
-        [_stack addArrangedSubview:sep];
-        [sep.widthAnchor constraintEqualToConstant:kPopupWidth].active = YES;
+        [self addActionSeparator];
     }
+#ifdef SYNCER
+    if (model->rowCount() == 0) {
+        addOwnedArrangedSubview(_stack, [[NCSpacerView alloc] initWithHeight:kActionVerticalPadding]);
+    }
+#else
     addOwnedArrangedSubview(_stack, [[NCSpacerView alloc] initWithHeight:kActionVerticalPadding]);
 
-    __unsafe_unretained NCTrayPopup *weakSelf = self;
     if (OCC::Systray::instance()->enableAddAccount()) {
         addOwnedArrangedSubview(_stack, [[NCActionRow alloc] initWithTitle:OCC::Systray::tr("Add account").toNSString()
                                                                       width:kPopupWidth
@@ -258,6 +308,7 @@ using namespace OCC::Mac::TrayPopupViewUtils;
             [weakSelf closeAccountActionsPopup];
         }]);
     }
+#endif
 
     const auto syncControlState = OCC::Systray::instance()->syncControlState();
     switch (syncControlState) {
@@ -274,6 +325,17 @@ using namespace OCC::Mac::TrayPopupViewUtils;
     case OCC::Systray::SyncControlState::Unavailable:
         break;
     }
+
+#ifdef SYNCER
+    if (syncControlState != OCC::Systray::SyncControlState::Unavailable) {
+        [self addActionSeparator];
+    }
+    const auto index = model->rowCount() == 1 ? 0 : model->currentUserId();
+    if (model->user(index)) {
+        [self addFileActionsForUserIndex:index];
+        [self addActionSeparator];
+    }
+#endif
 
     addOwnedArrangedSubview(_stack, [[NCActionRow alloc] initWithTitle:OCC::Systray::tr("Settings").toNSString()
                                                                  width:kPopupWidth

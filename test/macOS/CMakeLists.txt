@@ -1,3 +1,4 @@
+# Modified by the Syncer project on 2026-12-30.
 # SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -7,6 +8,10 @@
 nextcloud_add_test(FinderSyncBrokerIdentity)
 nextcloud_add_test(FinderSyncPathNormalization)
 nextcloud_add_test(SystraySyncControlMacOS)
+if(SYNCER)
+    target_sources(SystraySyncControlMacOSTest PRIVATE syncermenutitles.mm)
+    set_source_files_properties(syncermenutitles.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+endif()
 nextcloud_add_test(MacSandboxUtility)
 
 nextcloud_add_test(CocoaInitializerMacOS)

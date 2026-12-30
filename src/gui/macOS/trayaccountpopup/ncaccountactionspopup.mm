@@ -1,4 +1,5 @@
 /*
+ * Modified by the Syncer project on 2026-12-30.
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
@@ -16,6 +17,7 @@
 #import "trayaccountpopupmetrics.h"
 #import "trayaccountpopupviewutils.h"
 
+#include "config.h"
 #include "systray.h"
 #include "tray/trayaccountappsmodel.h"
 #include "tray/trayaccountmenupolicy.h"
@@ -55,35 +57,14 @@ static QString statusMenuText(OCC::UserStatus::OnlineStatus status, const QStrin
     return trimmedMessage.isEmpty() ? statusText(status) : trimmedMessage;
 }
 
-static NSView *accountActionsSeparator(const CGFloat verticalMargin)
-{
-    auto separator = [[NSBox alloc] init];
-    separator.boxType = NSBoxSeparator;
-    separator.translatesAutoresizingMaskIntoConstraints = NO;
-
-    auto container = [[NSView alloc] init];
-    container.translatesAutoresizingMaskIntoConstraints = NO;
-    [container addSubview:separator];
-
-    [NSLayoutConstraint activateConstraints:@[
-        [container.widthAnchor constraintEqualToConstant:kAccountActionsPopupWidth],
-        [container.heightAnchor constraintEqualToConstant:(2.0 * verticalMargin) + 1.0],
-        [separator.leadingAnchor constraintEqualToAnchor:container.leadingAnchor],
-        [separator.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
-        [separator.centerYAnchor constraintEqualToAnchor:container.centerYAnchor],
-        [separator.heightAnchor constraintEqualToConstant:1.0],
-    ]];
-    return container;
-}
-
 static NSView *accountActionsSeparator()
 {
-    return accountActionsSeparator(kAccountHoverVerticalMargin);
+    return popupSeparator(kAccountActionsPopupWidth, kAccountHoverVerticalMargin);
 }
 
 static NSView *compactAccountActionsSeparator()
 {
-    return accountActionsSeparator(kCompactSeparatorVerticalMargin);
+    return popupSeparator(kAccountActionsPopupWidth, kCompactSeparatorVerticalMargin);
 }
 
 @implementation NCAccountActionsPopup {
@@ -263,6 +244,11 @@ static NSView *compactAccountActionsSeparator()
     if (!policy.showConnectedSections()) {
         addOwnedArrangedSubview(_stack, [[NCSpacerView alloc] initWithHeight:kActionVerticalPadding width:kAccountActionsPopupWidth]);
         for (const auto entry : policy.disconnectedEntries()) {
+#ifdef SYNCER
+            if (entry != OCC::TrayAccountMenuPolicy::Entry::Reconnect && policy.disconnectedEntries().size() > 1) {
+                continue;
+            }
+#endif
             switch (entry) {
             case OCC::TrayAccountMenuPolicy::Entry::LocalFolder:
                 addOwnedArrangedSubview(_stack, [[NCActionRow alloc] initWithTitle:QCoreApplication::translate("TrayFoldersMenuButton", "Reveal in Finder").toNSString()
@@ -297,9 +283,11 @@ static NSView *compactAccountActionsSeparator()
     const auto serverHasUserStatus = model->data(userModelIndex, OCC::UserModel::ServerHasUserStatusRole).toBool();
     const auto onlineStatusEnabled = policy.showConnectedSections() && serverHasUserStatus;
 
+#ifndef SYNCER
     auto appsModel = OCC::TrayAccountAppsModel::instance();
     appsModel->setUserId(userIndex);
     const auto appsEnabled = appsModel->rowCount() > 0;
+#endif
     const auto assistantEnabled = model->data(userModelIndex, OCC::UserModel::AssistantEnabledRole).toBool();
     addOwnedArrangedSubview(_stack, [[NCSpacerView alloc] initWithHeight:kActionVerticalPadding width:kAccountActionsPopupWidth]);
     if (serverHasUserStatus) {
@@ -319,6 +307,7 @@ static NSView *compactAccountActionsSeparator()
         }]);
         [_stack addArrangedSubview:accountActionsSeparator()];
     }
+#ifndef SYNCER
     addOwnedArrangedSubview(_stack, [[NCActionRow alloc] initWithTitle:QCoreApplication::translate("TrayFoldersMenuButton", "Reveal in Finder").toNSString()
                                                                  width:kAccountActionsPopupWidth
                                                                enabled:YES
@@ -327,6 +316,7 @@ static NSView *compactAccountActionsSeparator()
     } hoverAction:^(NSView *) {
         [weakSelf hideAppsPopup];
     }]);
+#endif
     if (assistantEnabled) {
         addOwnedArrangedSubview(_stack, [[NCActionRow alloc] initWithTitle:QCoreApplication::translate("MainWindow", "Assistant").toNSString()
                                                                       width:kAccountActionsPopupWidth
@@ -345,6 +335,7 @@ static NSView *compactAccountActionsSeparator()
     } hoverAction:^(NSView *) {
         [weakSelf hideAppsPopup];
     }]);
+#ifndef SYNCER
     addOwnedArrangedSubview(_stack, [[NCActionRow alloc] initWithTitle:QCoreApplication::translate("TrayWindowHeader", "Apps").toNSString()
                                                                   icon:nil
                                                                  width:kAccountActionsPopupWidth
@@ -353,6 +344,7 @@ static NSView *compactAccountActionsSeparator()
                                                            hoverAction:^(NSView *row) {
         [weakSelf showAppsPopupFromRow:row forUserIndex:userIndex];
     } showsSubmenuIndicator:YES]);
+#endif
 
     [_stack addArrangedSubview:accountActionsSeparator()];
 

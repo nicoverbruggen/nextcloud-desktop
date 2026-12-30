@@ -1,4 +1,5 @@
 /*
+ * Modified by the Syncer project on 2026-12-30.
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
@@ -8,6 +9,8 @@
 #import <Cocoa/Cocoa.h>
 
 namespace OCC::Mac::TrayPopupViewUtils {
+
+NSView *popupSeparator(CGFloat width, CGFloat verticalMargin);
 
 // Build the blurred, rounded panel chrome and return the vertical stack view the
 // caller fills with rows.

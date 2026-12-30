@@ -1,4 +1,5 @@
 /*
+ * Modified by the Syncer project on 2026-12-30.
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
@@ -31,6 +32,27 @@ NSPoint clampedPopupOrigin(const NSPoint origin, const NSSize size, const NSRect
 {
     return NSMakePoint(clampedPopupOriginCoordinate(origin.x, NSMinX(visibleFrame), NSMaxX(visibleFrame), size.width),
                        clampedPopupOriginCoordinate(origin.y, NSMinY(visibleFrame), NSMaxY(visibleFrame), size.height));
+}
+
+NSView *popupSeparator(const CGFloat width, const CGFloat verticalMargin)
+{
+    auto separator = [[NSBox alloc] init];
+    separator.boxType = NSBoxSeparator;
+    separator.translatesAutoresizingMaskIntoConstraints = NO;
+
+    auto container = [[NSView alloc] init];
+    container.translatesAutoresizingMaskIntoConstraints = NO;
+    [container addSubview:separator];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [container.widthAnchor constraintEqualToConstant:width],
+        [container.heightAnchor constraintEqualToConstant:(2.0 * verticalMargin) + 1.0],
+        [separator.leadingAnchor constraintEqualToAnchor:container.leadingAnchor],
+        [separator.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
+        [separator.centerYAnchor constraintEqualToAnchor:container.centerYAnchor],
+        [separator.heightAnchor constraintEqualToConstant:1.0],
+    ]];
+    return container;
 }
 
 void addOwnedArrangedSubview(NSStackView *stack, NSView *view)

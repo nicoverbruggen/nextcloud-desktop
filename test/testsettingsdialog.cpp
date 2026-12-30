@@ -1,4 +1,5 @@
 /*
+ * Modified by the Syncer project on 2026-12-30.
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
@@ -139,6 +140,8 @@ private Q_SLOTS:
 
     void addAccountActionFollowsAccountsAndOpensWizard()
     {
+        // User construction needs the tray singleton before the first account is added.
+        const auto systray = OCC::Systray::instance();
         auto *const accountManager = OCC::AccountManager::instance();
         QVERIFY(accountManager->accounts().isEmpty());
 
@@ -160,7 +163,6 @@ private Q_SLOTS:
         QVERIFY(!addAccountAction->icon().isNull());
         QCOMPARE(addAccountAction->text(), OCC::Systray::tr("Add account"));
 
-        const auto systray = OCC::Systray::instance();
         QCOMPARE(addAccountAction->isVisible(), systray->enableAddAccount());
         if (addAccountAction->isVisible()) {
             const auto wizardRequest = QSignalSpy(systray, &OCC::Systray::openAccountWizard);
