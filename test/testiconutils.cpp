@@ -1,14 +1,15 @@
 /*
- * Modified by the Syncer project on 2026-12-28.
+ * Modified by the Syncer project on 2026-12-28, 2026-12-30.
  * SPDX-FileCopyrightText: 2021 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
 #include <QTest>
 
-#include "theme.h"
+#include "config.h"
 #include "iconutils.h"
 #include "logger.h"
+#include "theme.h"
 
 #include <QStandardPaths>
 
@@ -31,6 +32,30 @@ private Q_SLOTS:
 
         QStandardPaths::setTestModeEnabled(true);
     }
+
+#ifdef SYNCER
+    void testBundledFolderStatusIcons()
+    {
+        using OCC::SyncResult;
+        const auto *theme = OCC::Theme::instance();
+        const auto check = [theme](SyncResult::Status status, const QString &name) {
+            const QIcon expected(QStringLiteral(":/client/theme/colored/%1.svg").arg(name));
+            const auto actual = theme->folderStateIcon(status);
+            QVERIFY(!actual.isMask());
+            for (const auto scale : {1.0, 2.0}) {
+                const auto image = expected.pixmap(QSize(24, 24), scale).toImage();
+                QVERIFY(!image.isNull());
+                QCOMPARE(actual.pixmap(QSize(24, 24), scale).toImage(), image);
+            }
+        };
+        check(SyncResult::Paused, QStringLiteral("pause"));
+        check(SyncResult::Success, QStringLiteral("ok"));
+        check(SyncResult::SyncRunning, QStringLiteral("sync"));
+        check(SyncResult::Problem, QStringLiteral("warning"));
+        check(SyncResult::SetupError, QStringLiteral("offline"));
+        check(SyncResult::Error, QStringLiteral("error"));
+    }
+#endif
 
 #ifdef Q_OS_MACOS
     void testMenuBarStatusIcons()

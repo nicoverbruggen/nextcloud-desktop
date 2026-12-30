@@ -843,7 +843,17 @@ QIcon Theme::folderStateIcon(SyncResult::Status status) const
         statusIcon = QLatin1String("error");
     }
 
+#ifdef SYNCER
+    // Resolve folder badges directly so macOS cannot substitute a same-named system symbol.
+    const auto path = QString::fromLatin1(themePrefix) + QStringLiteral("colored/%1.svg").arg(statusIcon);
+    auto &badge = _iconCache[path];
+    if (badge.isNull()) {
+        badge = QIcon(path);
+    }
+    return badge;
+#else
     return themeIcon(statusIcon, false);
+#endif
 }
 
 QIcon Theme::folderOfflineIcon(bool sysTray) const
